@@ -165,10 +165,11 @@ class CivicRiskEngine {
     const rain72 = ((segment.rainfall_7d_mm || 30.0) * 0.65) * weatherMultiplier;
     const rainScore = Math.min(100, (rain24 / 50.0) * 55 + (rain72 / 100.0) * 45);
 
-    // 4. Soil Moisture Index (0-100)
+    // 4. Soil Moisture Index (0-100) scaled consistently with Python RiskEngine
     const rawMoisture = segment.soil_moisture_idx || 50;
-    const moisture = Math.min(100, rawMoisture * (weatherMultiplier > 1 ? 1.15 : 1.0));
-    const moistureScore = Math.min(100, Math.max(0, moisture));
+    const moistureScale = weatherMultiplier > 1.0 ? 1.15 : (0.65 + 0.35 * weatherMultiplier);
+    const moisture = Math.min(100, Math.max(0, rawMoisture * moistureScale));
+    const moistureScore = moisture;
 
     // 5. Blockage History (0-100)
     const blockages = segment.previous_road_blockages || 0;

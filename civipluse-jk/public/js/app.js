@@ -12,6 +12,10 @@
 
 let riskEngine;
 let unifiedMap = null;
+let basemapLayers = {};
+let activeBasemapLayer = null;
+let searchResultMarker = null;
+let lastPickedMapPoint = null;
 let segmentLayers = [];
 let incidentMarkers = [];
 let hotspotCircles = [];
@@ -22,6 +26,52 @@ let landslideChartInstance = null;
 let modalRainfallChartInstance = null;
 let pendingReportCoordinates = null;
 const recentSubmittedTickets = [];
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getStatusBadgeClass(status) {
+  if (status === 'Active') return 'bg-rose-100 text-rose-800';
+  if (status === 'Under Review') return 'bg-amber-100 text-amber-800';
+  return 'bg-emerald-100 text-emerald-800';
+}
+
+function syncPostToApi(endpoint, payload = {}) {
+  if (!window.location.protocol.startsWith('http')) return;
+  fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).catch(() => {});
+}
+
+function renderFactorBarsHtml(factors, theme) {
+  const palette = theme === 'rose'
+    ? { text: 'text-rose-800', track: 'bg-rose-200/50', bar: 'bg-rose-600' }
+    : { text: 'text-amber-800', track: 'bg-amber-200/50', bar: 'bg-amber-600' };
+
+  return factors.map(f => `
+    <div>
+      <div class="flex justify-between font-semibold text-slate-700">
+        <span>${escapeHtml(f.name)}</span>
+        <span class="font-mono ${palette.text}">${escapeHtml(f.weight)} (Contrib: ${escapeHtml(f.contribution)}%)</span>
+      </div>
+      <div class="w-full ${palette.track} h-1.5 rounded-full overflow-hidden mt-1">
+        <div class="${palette.bar} h-1.5 rounded-full" style="width: ${Math.min(100, f.contribution * 2.5)}%"></div>
+      </div>
+      <div class="text-[10px] text-slate-500 mt-0.5 flex justify-between gap-2">
+        <span>${escapeHtml(f.rawValue)}</span>
+        <span class="italic text-right">${escapeHtml(f.detail)}</span>
+      </div>
+    </div>
+  `).join('');
+}
 
 // Initialize when DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
@@ -138,7 +188,7 @@ function initWeatherScenario() {
 }
 
 // ==========================================
-// UNIFIED RISK MAP (LEAFLET)
+// UNIFIED RISK MAP (LEAFLET + BASEMAPS + OSRM + NOMINATIM)
 // ==========================================
 function initUnifiedMap() {
   const mapElement = document.getElementById('unified-map');
@@ -151,14 +201,250 @@ function initUnifiedMap() {
     zoomControl: true
   });
 
-  // OpenStreetMap CartoDB Positron / Standard Tile Layer
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    subdomains: 'abcd',
-    maxZoom: 19
-  }).addTo(unifiedMap);
+  basemapLayers = {
+    street: (() => {
+      const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        maxZoom: 19
+      });
+      let switchedToBackup = false;
+      osmLayer.on('tileerror', () => {
+        if (!switchedToBackup && activeBasemapLayer === osmLayer) {
+          switchedToBackup = true;
+          const backup = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO',
+            subdomains: 'abcd',
+            maxZoom: 19
+          });
+          basemapLayers.street = backup;
+          unifiedMap.removeLayer(osmLayer);
+          activeBasemapLayer = backup.addTo(unifiedMap);
+        }
+      });
+      return osmLayer;
+    })(),
+    terrain: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, SRTM | <a href="https://opentopomap.org">OpenTopoMap</a>',
+      maxZoom: 17
+    }),
+    satellite: L.layerGroup([
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
+        maxZoom: 18
+      }),
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 18
+      })
+    ])
+  };
+
+  activeBasemapLayer = basemapLayers.street.addTo(unifiedMap);
+  unifiedMap.on('click', handleMapBackgroundClick);
+  window.addEventListener('resize', () => unifiedMap?.invalidateSize());
 
   updateMapLayers();
+  fitAllCorridorsOnMap();
+  setTimeout(() => unifiedMap?.invalidateSize(), 150);
+  enhanceCorridorsWithOSRM();
+}
+
+function fitAllCorridorsOnMap() {
+  if (!unifiedMap) return;
+  const allPts = [];
+  window.CIVIC_DATA.segments.forEach(s => s.coordinates?.forEach(pt => allPts.push(pt)));
+  window.CIVIC_DATA.citizen_reports.forEach(r => {
+    if (Array.isArray(r.coordinates)) allPts.push(r.coordinates);
+  });
+  if (allPts.length > 0) {
+    unifiedMap.fitBounds(L.latLngBounds(allPts), {
+      paddingTopLeft: [24, 24],
+      paddingBottomRight: [210, 24],
+      maxZoom: 11
+    });
+  }
+}
+
+function switchBasemap(mode, btnEl) {
+  if (!unifiedMap || !basemapLayers[mode]) return;
+  if (activeBasemapLayer) {
+    unifiedMap.removeLayer(activeBasemapLayer);
+  }
+  activeBasemapLayer = basemapLayers[mode].addTo(unifiedMap);
+
+  document.querySelectorAll('.basemap-btn').forEach(btn => {
+    btn.classList.remove('bg-blue-600', 'text-white');
+    btn.classList.add('bg-slate-100', 'text-slate-700');
+  });
+  if (btnEl) {
+    btnEl.classList.remove('bg-slate-100', 'text-slate-700');
+    btnEl.classList.add('bg-blue-600', 'text-white');
+  }
+}
+
+async function enhanceCorridorsWithOSRM() {
+  if (typeof fetch !== 'function' || typeof AbortController === 'undefined') return;
+  let updatedAny = false;
+
+  await Promise.all(window.CIVIC_DATA.segments.map(async (seg) => {
+    if (!seg.coordinates || seg.coordinates.length < 2) return;
+    const coordsStr = seg.coordinates.map(([lat, lon]) => `${lon},${lat}`).join(';');
+    const url = `https://router.project-osrm.org/route/v1/driving/${coordsStr}?overview=full&geometries=geojson`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+
+    try {
+      const resp = await fetch(url, { signal: controller.signal });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const geomCoords = data?.routes?.[0]?.geometry?.coordinates;
+      if (Array.isArray(geomCoords) && geomCoords.length > seg.coordinates.length) {
+        seg.coordinates = geomCoords.map(([lon, lat]) => [lat, lon]);
+        updatedAny = true;
+      }
+    } catch (_) {
+      // Offline or rate-limited: keep built-in coordinates silently
+    } finally {
+      clearTimeout(timer);
+    }
+  }));
+
+  if (updatedAny) {
+    updateMapLayers(false);
+  }
+}
+
+function findNearestLocalCorridor(lat, lon) {
+  let nearest = window.CIVIC_DATA.segments[0];
+  let bestDist = Infinity;
+  window.CIVIC_DATA.segments.forEach(s => {
+    const d = Math.hypot(s.center[0] - lat, s.center[1] - lon);
+    if (d < bestDist) {
+      bestDist = d;
+      nearest = s;
+    }
+  });
+  return nearest;
+}
+
+async function searchMapPlace() {
+  const input = document.getElementById('map-search-input');
+  const query = (input?.value || '').trim();
+  if (!query || !unifiedMap) return;
+
+  try {
+    let result = null;
+    if (window.location.protocol.startsWith('http')) {
+      const resp = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        result = data.results?.[0] || null;
+      }
+    }
+
+    if (!result) {
+      const qLower = query.toLowerCase();
+      const match = window.CIVIC_DATA.segments.find(s =>
+        `${s.name} ${s.short_name} ${s.district} ${s.highway}`.toLowerCase().includes(qLower)
+      );
+      if (match) {
+        result = {
+          display_name: `${match.name} (${match.district}, J&K)`,
+          lat: match.center[0],
+          lon: match.center[1],
+          nearest_corridor_id: match.id,
+          nearest_corridor_name: match.short_name,
+          nearest_distance_km: 0
+        };
+      }
+    }
+
+    if (!result) {
+      alertToast(`No J&K location found for "${query}". Try a town or highway like Banihal, Ramban, or NH-44.`);
+      return;
+    }
+
+    if (searchResultMarker) unifiedMap.removeLayer(searchResultMarker);
+    searchResultMarker = L.marker([result.lat, result.lon]).addTo(unifiedMap);
+
+    const safePlace = escapeHtml(result.display_name);
+    const safeCorrId = escapeHtml(result.nearest_corridor_id);
+    const safeCorrName = escapeHtml(result.nearest_corridor_name);
+    lastPickedMapPoint = {
+      segmentId: result.nearest_corridor_id,
+      lat: result.lat,
+      lon: result.lon,
+      placeLabel: query
+    };
+
+    searchResultMarker.bindPopup(`
+      <div class="text-xs space-y-1.5 max-w-xs">
+        <div class="font-bold text-slate-900">${safePlace}</div>
+        <div class="text-[11px] text-slate-600">Nearest corridor: <strong>${safeCorrName}</strong> (${result.nearest_distance_km} km away)</div>
+        <div class="grid grid-cols-2 gap-1.5 pt-1">
+          <button type="button" onclick="selectSegmentForQuickPanel('${safeCorrId}', true)" class="bg-slate-900 text-white font-semibold py-1 px-2 rounded text-[11px]">Inspect Corridor</button>
+          <button type="button" onclick="openReportModalAtPickedPoint()" class="bg-emerald-600 text-white font-semibold py-1 px-2 rounded text-[11px]">Report Here</button>
+        </div>
+      </div>
+    `).openPopup();
+
+    unifiedMap.flyTo([result.lat, result.lon], 12);
+    selectSegmentForQuickPanel(result.nearest_corridor_id, false);
+  } catch (_) {
+    alertToast('Unable to search place right now. Try selecting a corridor from the dropdown.');
+  }
+}
+
+async function handleMapBackgroundClick(e) {
+  if (!unifiedMap) return;
+  const { lat, lng } = e.latlng;
+  const fallbackSeg = findNearestLocalCorridor(lat, lng);
+
+  let placeName = `Near ${fallbackSeg.short_name} (${fallbackSeg.district})`;
+  let nearestId = fallbackSeg.id;
+  let nearestName = fallbackSeg.short_name;
+  let distText = '';
+
+  if (window.location.protocol.startsWith('http')) {
+    try {
+      const resp = await fetch(`/api/reverse-geocode?lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        placeName = data.display_name || placeName;
+        if (data.nearest_corridor) {
+          nearestId = data.nearest_corridor.id;
+          nearestName = data.nearest_corridor.name;
+          distText = ` (${data.nearest_corridor.distance_km} km away)`;
+        }
+      }
+    } catch (_) {
+      // Offline fallback already populated
+    }
+  }
+
+  const safePlace = escapeHtml(placeName);
+  const safeId = escapeHtml(nearestId);
+  const safeName = escapeHtml(nearestName);
+  lastPickedMapPoint = {
+    segmentId: nearestId,
+    lat,
+    lon: lng,
+    placeLabel: placeName.split(',')[0]
+  };
+
+  L.popup()
+    .setLatLng([lat, lng])
+    .setContent(`
+      <div class="text-xs space-y-1.5 max-w-xs">
+        <div class="font-bold text-slate-900">${safePlace}</div>
+        <div class="text-[10px] font-mono text-slate-500">GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}</div>
+        <div class="text-[11px] text-slate-600">Nearest corridor: <strong>${safeName}</strong>${escapeHtml(distText)}</div>
+        <div class="grid grid-cols-2 gap-1.5 pt-1">
+          <button type="button" onclick="selectSegmentForQuickPanel('${safeId}', false)" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold py-1 px-2 rounded text-[11px]">Inspect Risk</button>
+          <button type="button" onclick="openReportModalAtPickedPoint()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-1 px-2 rounded text-[11px]">Report Here</button>
+        </div>
+      </div>
+    `)
+    .openOn(unifiedMap);
 }
 
 function updateMapLayers(shouldZoomToMatch = false) {
@@ -183,8 +469,8 @@ function updateMapLayers(shouldZoomToMatch = false) {
   let renderedIncidentsCount = 0;
   const matchedBounds = [];
 
-  // 1. Draw Road Segments (Polylines)
-  if (typeFilter !== 'citizen') {
+  // 1. Draw Road Segments (Polylines with high-contrast dark casing for Street visibility)
+  if (typeFilter !== 'citizen' && document.getElementById('layer-toggle-segments')?.checked !== false) {
     window.CIVIC_DATA.segments.forEach(seg => {
       if (districtFilter !== 'all' && seg.district !== districtFilter) return;
       if (segmentFilter !== 'all' && seg.id !== segmentFilter) return;
@@ -218,15 +504,32 @@ function updateMapLayers(shouldZoomToMatch = false) {
       renderedSegmentsCount++;
       seg.coordinates.forEach(pt => matchedBounds.push(pt));
 
+      const baseWeight = riskLevel === 'High' ? 6 : 4;
+      const casingLine = L.polyline(seg.coordinates, {
+        color: '#0f172a',
+        weight: baseWeight + 4,
+        opacity: 0.72,
+        lineCap: 'round',
+        lineJoin: 'round',
+        interactive: false
+      }).addTo(unifiedMap);
+      segmentLayers.push(casingLine);
+
       const polyline = L.polyline(seg.coordinates, {
         color: lineColor,
-        weight: riskLevel === 'High' ? 6 : 4,
-        opacity: 0.88,
+        weight: baseWeight,
+        opacity: 0.96,
         lineCap: 'round',
         lineJoin: 'round'
       }).addTo(unifiedMap);
 
-      polyline.on('click', () => {
+      polyline.bindTooltip(
+        `${escapeHtml(seg.short_name)} • Pothole: ${pEval.score} | Landslide: ${lEval.score}`,
+        { sticky: true, direction: 'top' }
+      );
+
+      polyline.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
         selectSegmentForQuickPanel(seg.id);
       });
 
@@ -312,20 +615,21 @@ function updateMapLayers(shouldZoomToMatch = false) {
         iconAnchor: [13, 13]
       });
 
-      const marker = L.marker(report.coordinates, { icon: customIcon }).addTo(unifiedMap);
+      const marker = L.marker(report.coordinates, { icon: customIcon, zIndexOffset: 500 }).addTo(unifiedMap);
+      marker.on('click', (e) => L.DomEvent.stopPropagation(e));
       
       const popupHtml = `
         <div class="text-xs space-y-1.5 p-1 max-w-xs">
           <div class="flex items-center justify-between gap-1">
-            <span class="font-bold text-slate-500 text-[10px]">${report.id}</span>
-            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${report.status === 'Active' ? 'bg-rose-100 text-rose-800' : (report.status === 'Under Review' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800')}">${report.status}</span>
+            <span class="font-bold text-slate-500 text-[10px]">${escapeHtml(report.id)}</span>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${getStatusBadgeClass(report.status)}">${escapeHtml(report.status)}</span>
           </div>
-          <div class="font-bold text-slate-900 text-sm leading-tight">${report.title}</div>
-          <div class="text-slate-600 text-[11px]">${report.road_name} (${report.chainage})</div>
-          <p class="text-slate-500 text-[11px]">${report.description}</p>
-          <div class="text-[10px] text-slate-400">Reported by: ${report.citizen_name}</div>
+          <div class="font-bold text-slate-900 text-sm leading-tight">${escapeHtml(report.title)}</div>
+          <div class="text-slate-600 text-[11px]">${escapeHtml(report.road_name)} (${escapeHtml(report.chainage)})</div>
+          <p class="text-slate-500 text-[11px]">${escapeHtml(report.description)}</p>
+          <div class="text-[10px] text-slate-400">Reported by: ${escapeHtml(report.citizen_name)}</div>
           <div class="pt-1">
-            <button onclick="selectSegmentForQuickPanel('${report.road_segment_id}')" class="w-full bg-blue-50 text-blue-700 border border-blue-200 font-semibold py-1 rounded text-[11px] hover:bg-blue-100">
+            <button onclick="selectSegmentForQuickPanel('${escapeHtml(report.road_segment_id)}')" class="w-full bg-blue-50 text-blue-700 border border-blue-200 font-semibold py-1 rounded text-[11px] hover:bg-blue-100">
               Inspect Linked Highway Corridor
             </button>
           </div>
@@ -343,7 +647,11 @@ function updateMapLayers(shouldZoomToMatch = false) {
   }
 
   if (shouldZoomToMatch && matchedBounds.length > 0) {
-    unifiedMap.fitBounds(L.latLngBounds(matchedBounds), { padding: [45, 45], maxZoom: 12 });
+    unifiedMap.fitBounds(L.latLngBounds(matchedBounds), {
+      paddingTopLeft: [35, 35],
+      paddingBottomRight: [215, 35],
+      maxZoom: 12
+    });
   }
 }
 
@@ -389,7 +697,7 @@ function resetMapFilters() {
     chip.classList.remove('ring-2', 'ring-offset-1', 'ring-blue-500');
   });
   updateMapLayers(false);
-  if (unifiedMap) unifiedMap.setView([33.55, 75.0], 8);
+  fitAllCorridorsOnMap();
 }
 
 function toggleLayer(layerName) {
@@ -423,7 +731,11 @@ function selectSegmentForQuickPanel(segmentId, focusOnMap = false) {
   if (quickJump) quickJump.value = segmentId;
 
   if (focusOnMap && unifiedMap && seg.coordinates?.length) {
-    unifiedMap.fitBounds(L.latLngBounds(seg.coordinates), { padding: [50, 50], maxZoom: 12 });
+    unifiedMap.fitBounds(L.latLngBounds(seg.coordinates), {
+      paddingTopLeft: [40, 40],
+      paddingBottomRight: [215, 40],
+      maxZoom: 12
+    });
   }
 
   const emptyPanel = document.getElementById('quick-panel-empty');
@@ -533,7 +845,7 @@ function renderPotholeTable() {
   }).sort((a, b) => b.pEval.score - a.pEval.score);
 
   tbody.innerHTML = filtered.map(({ seg, pEval }) => {
-    const primaryFactor = pEval.factors.sort((a, b) => b.contribution - a.contribution)[0];
+    const primaryFactor = [...pEval.factors].sort((a, b) => b.contribution - a.contribution)[0];
 
     return `
       <tr class="hover:bg-slate-50 transition cursor-pointer" onclick="selectSegmentForQuickPanel('${seg.id}'); switchTab('unified-map');">
@@ -898,6 +1210,7 @@ function acknowledgeAlert(alertId) {
   if (alert) {
     alert.status = 'Under Review';
     alert.acknowledged_by = `Admin ACK (${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})})`;
+    syncPostToApi(`/api/alerts/${encodeURIComponent(alertId)}/acknowledge`, { acknowledged_by: alert.acknowledged_by });
     renderAlerts();
     updateAlertTicker();
     alertToast(`Alert ${alertId} acknowledged and assigned to field engineer.`);
@@ -910,6 +1223,7 @@ function resolveAlert(alertId) {
     alert.status = 'Resolved';
     alert.resolved_at = new Date().toISOString();
     alert.resolution_notes = 'Remediation completed by district road maintenance team.';
+    syncPostToApi(`/api/alerts/${encodeURIComponent(alertId)}/resolve`, { resolution_notes: alert.resolution_notes });
     renderAlerts();
     updateAlertTicker();
     alertToast(`Alert ${alertId} marked as Resolved.`);
@@ -961,30 +1275,31 @@ function renderCitizenFeed() {
   }
 
   container.innerHTML = filtered.map(report => {
+    const safeId = escapeHtml(report.id);
     return `
       <div class="p-4 hover:bg-slate-50 transition flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-xs">
         <div class="space-y-1 max-w-2xl">
-          <div class="flex items-center gap-2">
-            <span class="font-mono font-bold text-slate-800 text-[11px] bg-slate-100 px-2 py-0.5 rounded">${report.id}</span>
-            <span class="font-semibold text-slate-500">${report.district} District &bull; ${report.road_name}</span>
-            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${report.status === 'Active' ? 'bg-rose-100 text-rose-800' : (report.status === 'Under Review' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800')}">${report.status}</span>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-mono font-bold text-slate-800 text-[11px] bg-slate-100 px-2 py-0.5 rounded">${safeId}</span>
+            <span class="font-semibold text-slate-500">${escapeHtml(report.district)} District &bull; ${escapeHtml(report.road_name)}</span>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${getStatusBadgeClass(report.status)}">${escapeHtml(report.status)}</span>
           </div>
-          <h4 class="font-bold text-slate-900 text-sm">${report.title}</h4>
-          <p class="text-slate-600">${report.description}</p>
-          <div class="flex items-center gap-4 text-slate-400 text-[11px] pt-1">
-            <span>Reported by: <strong class="text-slate-700">${report.citizen_name}</strong></span>
+          <h4 class="font-bold text-slate-900 text-sm">${escapeHtml(report.title)}</h4>
+          <p class="text-slate-600">${escapeHtml(report.description)}</p>
+          <div class="flex items-center gap-4 text-slate-400 text-[11px] pt-1 flex-wrap">
+            <span>Reported by: <strong class="text-slate-700">${escapeHtml(report.citizen_name)}</strong></span>
             <span>&bull;</span>
-            <span>Assigned: <strong class="text-slate-700">${report.assigned_to || 'PWD Sub-Division'}</strong></span>
+            <span>Assigned: <strong class="text-slate-700">${escapeHtml(report.assigned_to || 'PWD Sub-Division')}</strong></span>
             ${report.is_repeat_damage ? '<span class="text-red-600 font-bold">⚠️ Repeat Damage</span>' : ''}
           </div>
         </div>
 
         <div class="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
-          <button onclick="upvoteReport('${report.id}')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 transition">
+          <button onclick="upvoteReport('${safeId}')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 transition">
             <i data-lucide="thumbs-up" class="w-3.5 h-3.5 text-blue-600"></i>
-            <span id="upvote-count-${report.id}" class="font-bold">${report.upvotes}</span>
+            <span id="upvote-count-${safeId}" class="font-bold">${Number(report.upvotes) || 0}</span>
           </button>
-          <button onclick="viewTicketDirect('${report.id}')" class="text-blue-600 hover:text-blue-800 font-semibold text-xs">
+          <button onclick="viewTicketDirect('${safeId}')" class="text-blue-600 hover:text-blue-800 font-semibold text-xs">
             Track Ticket &rarr;
           </button>
         </div>
@@ -999,6 +1314,7 @@ function upvoteReport(reportId) {
   const report = window.CIVIC_DATA.citizen_reports.find(r => r.id === reportId);
   if (report) {
     report.upvotes++;
+    syncPostToApi(`/api/reports/${encodeURIComponent(reportId)}/upvote`);
     const span = document.getElementById(`upvote-count-${reportId}`);
     if (span) span.textContent = report.upvotes;
     alertToast(`Upvote recorded for ticket ${reportId}`);
@@ -1017,7 +1333,7 @@ function searchTicket() {
     resultCard.classList.remove('hidden');
     resultCard.innerHTML = `
       <div class="p-3 bg-red-50 text-red-900 border border-red-200 rounded-lg text-xs">
-        <strong>Ticket Not Found:</strong> No citizen grievance record matching ID <code class="font-mono font-bold">${id}</code> was found in J&K PWD database.
+        <strong>Ticket Not Found:</strong> No citizen grievance record matching ID <code class="font-mono font-bold">${escapeHtml(id)}</code> was found in J&amp;K PWD database.
       </div>
     `;
     return;
@@ -1028,11 +1344,11 @@ function searchTicket() {
     <div class="space-y-3 text-xs">
       <div class="flex items-center justify-between pb-2 border-b border-slate-200">
         <div>
-          <span class="font-mono font-bold text-slate-900 text-sm">${report.id}</span>
-          <span class="text-slate-500 ml-2">${report.district} District</span>
+          <span class="font-mono font-bold text-slate-900 text-sm">${escapeHtml(report.id)}</span>
+          <span class="text-slate-500 ml-2">${escapeHtml(report.district)} District</span>
         </div>
-        <span class="font-bold px-2 py-0.5 rounded text-xs ${report.status === 'Active' ? 'bg-rose-100 text-rose-800' : (report.status === 'Under Review' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800')}">
-          ${report.status}
+        <span class="font-bold px-2 py-0.5 rounded text-xs ${getStatusBadgeClass(report.status)}">
+          ${escapeHtml(report.status)}
         </span>
       </div>
 
@@ -1056,12 +1372,12 @@ function searchTicket() {
       </div>
 
       <div class="bg-white p-3 rounded border border-slate-200 space-y-1">
-        <div class="font-bold text-slate-900">${report.title}</div>
-        <p class="text-slate-600">${report.description}</p>
+        <div class="font-bold text-slate-900">${escapeHtml(report.title)}</div>
+        <p class="text-slate-600">${escapeHtml(report.description)}</p>
         <div class="text-[11px] text-slate-500 pt-1">
-          Assigned Engineer: <strong class="text-slate-800">${report.assigned_to || 'Ramban Sub-Division'}</strong>
+          Assigned Engineer: <strong class="text-slate-800">${escapeHtml(report.assigned_to || 'Ramban Sub-Division')}</strong>
         </div>
-        ${report.inspector_notes ? `<div class="p-2 bg-blue-50 border border-blue-100 rounded text-blue-900 text-[11px] mt-1"><strong>Inspector Note:</strong> ${report.inspector_notes}</div>` : ''}
+        ${report.inspector_notes ? `<div class="p-2 bg-blue-50 border border-blue-100 rounded text-blue-900 text-[11px] mt-1"><strong>Inspector Note:</strong> ${escapeHtml(report.inspector_notes)}</div>` : ''}
       </div>
     </div>
   `;
@@ -1093,6 +1409,25 @@ function renderRecentSubmittedTickets() {
 // ==========================================
 // SUBMIT REPORT MODAL (<dialog>)
 // ==========================================
+function openReportModalAtPickedPoint() {
+  if (!lastPickedMapPoint) {
+    openReportModal();
+    return;
+  }
+  const { segmentId, lat, lon, placeLabel } = lastPickedMapPoint;
+  openReportModal(segmentId);
+  pendingReportCoordinates = [lat, lon];
+  const chainageEl = document.getElementById('report-chainage');
+  if (chainageEl && placeLabel) {
+    chainageEl.value = placeLabel;
+  }
+  const gpsStatus = document.getElementById('report-gps-status');
+  if (gpsStatus) {
+    gpsStatus.textContent = `Pinned from map (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+    gpsStatus.classList.remove('hidden');
+  }
+}
+
 function openReportModal(preselectedSegmentId = null) {
   const modal = document.getElementById('modal-report-damage');
   if (!modal) return;
@@ -1282,6 +1617,15 @@ function handleReportSubmit(e) {
     linkedSegment.is_recurrence_hotspot = true;
   }
 
+  // Sync to Python REST backend when running via server.py (non-blocking)
+  if (window.location.protocol.startsWith('http')) {
+    fetch('/api/reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newReport)
+    }).catch(() => {});
+  }
+
   closeReportModal();
   document.getElementById('form-report-damage').reset();
 
@@ -1334,44 +1678,15 @@ function openFullInspectionModal(segmentId) {
   document.getElementById('modal-pothole-score').textContent = `${pEval.score} / 100`;
   document.getElementById('modal-landslide-score').textContent = `${lEval.score} / 100`;
 
-  // Render Pothole factors
+  // Render Pothole & Landslide factors using shared helper
   const potholeContainer = document.getElementById('modal-pothole-factors');
   if (potholeContainer) {
-    potholeContainer.innerHTML = pEval.factors.map(f => `
-      <div>
-        <div class="flex justify-between font-semibold text-slate-700">
-          <span>${f.name}</span>
-          <span class="font-mono text-amber-800">${f.weight} (Contrib: ${f.contribution}%)</span>
-        </div>
-        <div class="w-full bg-amber-200/50 h-1.5 rounded-full overflow-hidden mt-1">
-          <div class="bg-amber-600 h-1.5 rounded-full" style="width: ${Math.min(100, f.contribution * 2.5)}%"></div>
-        </div>
-        <div class="text-[10px] text-slate-500 mt-0.5 flex justify-between">
-          <span>${f.rawValue}</span>
-          <span class="italic">${f.detail}</span>
-        </div>
-      </div>
-    `).join('');
+    potholeContainer.innerHTML = renderFactorBarsHtml(pEval.factors, 'amber');
   }
 
-  // Render Landslide factors
   const landslideContainer = document.getElementById('modal-landslide-factors');
   if (landslideContainer) {
-    landslideContainer.innerHTML = lEval.factors.map(f => `
-      <div>
-        <div class="flex justify-between font-semibold text-slate-700">
-          <span>${f.name}</span>
-          <span class="font-mono text-rose-800">${f.weight} (Contrib: ${f.contribution}%)</span>
-        </div>
-        <div class="w-full bg-rose-200/50 h-1.5 rounded-full overflow-hidden mt-1">
-          <div class="bg-rose-600 h-1.5 rounded-full" style="width: ${Math.min(100, f.contribution * 2.5)}%"></div>
-        </div>
-        <div class="text-[10px] text-slate-500 mt-0.5 flex justify-between">
-          <span>${f.rawValue}</span>
-          <span class="italic">${f.detail}</span>
-        </div>
-      </div>
-    `).join('');
+    landslideContainer.innerHTML = renderFactorBarsHtml(lEval.factors, 'rose');
   }
 
   // Render Modal Chart
@@ -1481,6 +1796,33 @@ function dispatchInspectionFromModal() {
 
 function requestInspection(locationName, inspectionType) {
   alertToast(`Inspection Order Dispatched: "${inspectionType}" assigned to ${locationName} field division.`);
+}
+
+async function testLiveBackendApi() {
+  const box = document.getElementById('api-live-status-box');
+  if (!box) return;
+
+  box.className = 'mb-6 p-4 rounded-xl border border-blue-200 bg-blue-50 text-blue-900 text-xs';
+  box.textContent = 'Checking live Python REST endpoints (/api/health, /api/pothole-predictions, /api/landslide-risks)...';
+  box.classList.remove('hidden');
+
+  try {
+    const scenario = weatherMultiplier < 1.0 ? 'dry' : 'monsoon';
+    const [healthRes, potholeRes, landslideRes] = await Promise.all([
+      fetch('/api/health').then(r => r.json()),
+      fetch(`/api/pothole-predictions?weather=${scenario}`).then(r => r.json()),
+      fetch(`/api/landslide-risks?weather=${scenario}`).then(r => r.json())
+    ]);
+
+    box.className = 'mb-6 p-4 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-950 text-xs space-y-1';
+    box.innerHTML = `
+      <div class="font-bold">Live Backend Connected (${healthRes.status.toUpperCase()}) &mdash; ${healthRes.hackathon || 'CivicPulse J&K'}</div>
+      <div>Evaluated <strong>${potholeRes.count} corridors</strong> for pothole risk (${potholeRes.high_risk_count} High) and <strong>${landslideRes.count} mountain corridors</strong> for landslide susceptibility (${landslideRes.high_risk_count} High) under <strong>${scenario}</strong> scenario.</div>
+    `;
+  } catch (err) {
+    box.className = 'mb-6 p-4 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs';
+    box.textContent = 'Python API server not reachable (are you opening index.html directly via file://?). Start the portal with start_portal.bat or python -B server.py to enable live REST endpoints.';
+  }
 }
 
 // Accessible Status Toast Notification

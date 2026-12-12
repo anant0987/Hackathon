@@ -1,9 +1,12 @@
 # CivicPulse J&K — AI-Assisted Pothole Prediction & Landslide Early Warning Portal
 
-**Government of Jammu & Kashmir**  
-*Public Works Department (R&B) &bull; J&K Disaster Management Authority (JKDMA) &bull; J&K Traffic Police*
+**HackWithAditya 2026 Submission (Aditya University)**  
+**Track:** *Smart Infrastructure and Water* &bull; *Artificial Intelligence (AI for Bharat)*  
+**Target Agencies:** *Public Works Department (R&B) &bull; J&K Disaster Management Authority (JKDMA) &bull; J&K Traffic Police*
 
 A unified, data-driven geospatial intelligence dashboard and citizen grievance management platform designed for highway corridors across Jammu & Kashmir (NH-44 Jammu-Srinagar, Mughal Road, NH-244 Chenab Gorge, and Srinagar-Leh NH-1).
+
+> See [HACKWITHADITYA.md](HACKWITHADITYA.md) for the complete HackWithAditya 2026 compliance checklist, team roster template (4–6 student members), judging rubric mapping, and 48-hour Level 2 enhancement roadmap.
 
 ---
 
@@ -102,10 +105,10 @@ Interactive Leaflet GIS canvas combining all hazards and citizen data into a sin
 - **Python 3.8+** (Uses Python Standard Library; **no external pip packages needed to run!**)
 - Any modern web browser (Edge, Chrome, Firefox, Safari)
 
-### Run the Server
-From the project folder:
+### Run the Server (1-Click or CLI, No Cache Files)
+On Windows, double-click `start_portal.bat` to launch the server and open your browser automatically, or run from the project folder:
 ```powershell
-python server.py
+python -B server.py --open
 ```
 
 Open your browser and navigate to:
@@ -113,11 +116,27 @@ Open your browser and navigate to:
 http://127.0.0.1:8080
 ```
 
+### Live REST API Endpoints
+- `GET /api/health` — Server status & disclaimer metadata
+- `GET /api/model-status` — Active model & swappable ML readiness
+- `GET /api/segments` — Monitored J&K highway corridors
+- `GET /api/pothole-predictions?weather=monsoon|dry` — Ranked pothole risk predictions
+- `GET /api/landslide-risks?weather=monsoon|dry` — Mountain corridor landslide susceptibility
+- `GET /api/reports` & `POST /api/reports` — Citizen grievance store & live risk recalculation
+- `POST /api/predict` — Evaluate any custom corridor JSON payload
+- `GET /api/hackathon-compliance` — HackWithAditya 2026 track & AI disclosure metadata
+
 ### Run Automated Tests
 ```powershell
-python -m unittest discover tests
+python -B -m unittest tests/test_risk_engine.py
+python -B -m unittest tests/test_api_endpoints.py
 ```
-Both unit tests and HTTP server integration tests run in under $0.2\text{s}$.
+Both unit tests and HTTP server integration tests run in under $0.2\text{s}$ with bytecode cache files disabled (`sys.dont_write_bytecode = True`).
+
+---
+
+## 🤖 AI Tool Usage Disclosure (HackWithAditya Rule)
+Per HackWithAditya 2026 guidelines, AI coding assistants were used to help accelerate frontend layout refinements, accessibility scaffolding, and test boilerplate. All civil engineering heuristic weights, feature schemas, data models, and system architecture are transparently documented in `risk_engine.py`, `ml_model_bridge.py`, and `HACKWITHADITYA.md`, and verified by automated tests.
 
 ---
 

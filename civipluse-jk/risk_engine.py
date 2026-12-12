@@ -46,7 +46,7 @@ class RiskEngine:
         except Exception:
             return 12
 
-    def evaluate_pothole_risk(self, segment):
+    def evaluate_pothole_risk(self, segment, weather_multiplier=1.0):
         """
         Calculates heuristic pothole degradation risk score (0-100)
         and returns risk category, score, and factor breakdown.
@@ -66,7 +66,7 @@ class RiskEngine:
         recurrence_score = min(100, (repeated_count / 6.0) * 100)
 
         # 4. Rainfall / Moisture score (0 - 100)
-        rain_7d = segment.get("rainfall_7d_mm", 20.0)
+        rain_7d = segment.get("rainfall_7d_mm", 20.0) * weather_multiplier
         rain_score = min(100, (rain_7d / 120.0) * 100)
 
         # 5. Drainage & Surface condition score (0 - 100)
@@ -157,7 +157,7 @@ class RiskEngine:
             "model_confidence": "Simulated Heuristic (Non-certified demo)"
         }
 
-    def evaluate_landslide_risk(self, segment):
+    def evaluate_landslide_risk(self, segment, weather_multiplier=1.0):
         """
         Calculates mountain-road landslide susceptibility and short-term trigger risk (0-100).
         Distinguishes intrinsic geological susceptibility from weather-induced trigger risk.
@@ -180,15 +180,17 @@ class RiskEngine:
 
         # 3. Rainfall Trigger Index (0 - 100)
         # Caine (1980) / J&K Geological Survey empirical rainfall trigger threshold
-        rain_24h = segment.get("rainfall_24h_mm", 10.0)
-        rain_72h = segment.get("rainfall_7d_mm", 30.0) * 0.65  # approx 72h
+        rain_24h = segment.get("rainfall_24h_mm", 10.0) * weather_multiplier
+        rain_72h = (segment.get("rainfall_7d_mm", 30.0) * 0.65) * weather_multiplier  # approx 72h
         
         # In J&K, >50mm in 24h or >100mm in 72h on steep shale slopes creates immediate mudflow/rockfall
         rain_score = min(100, (rain_24h / 50.0) * 55 + (rain_72h / 100.0) * 45)
 
-        # 4. Soil Moisture Index (0 - 100)
-        moisture = segment.get("soil_moisture_idx", 50)
-        moisture_score = min(100, max(0, moisture))
+        # 4. Soil Moisture Index (0 - 100) scaled consistently with weather_multiplier
+        raw_moisture = segment.get("soil_moisture_idx", 50)
+        moisture_scale = 1.15 if weather_multiplier > 1.0 else (0.65 + 0.35 * weather_multiplier)
+        moisture = round(min(100, max(0, raw_moisture * moisture_scale)), 1)
+        moisture_score = moisture
 
         # 5. Historical Blockage Frequency
         blockages = segment.get("previous_road_blockages", 0)

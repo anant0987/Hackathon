@@ -74,7 +74,7 @@ class RoadRiskMLBridge:
             "seismic_zone_factor": 0.36 # J&K High Seismic Zone IV/V
         }
 
-    def predict(self, segment: Dict[str, Any], task: str = "pothole") -> Dict[str, Any]:
+    def predict(self, segment: Dict[str, Any], task: str = "pothole", weather_multiplier: float = 1.0) -> Dict[str, Any]:
         """
         Unified prediction entry point.
         When a validated model file (e.g. `pothole_rf_v1.pkl` or ONNX model) exists,
@@ -90,9 +90,9 @@ class RoadRiskMLBridge:
         engine = RiskEngine()
 
         if task == "pothole":
-            result = engine.evaluate_pothole_risk(segment)
+            result = engine.evaluate_pothole_risk(segment, weather_multiplier=weather_multiplier)
         else:
-            result = engine.evaluate_landslide_risk(segment)
+            result = engine.evaluate_landslide_risk(segment, weather_multiplier=weather_multiplier)
 
         result["ml_pipeline_status"] = {
             "mode": self.mode,

@@ -171,10 +171,18 @@
       <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-4 space-y-3">
         <!-- Easy Search + 1-Click Preset Chips -->
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <search class="flex-1 max-w-md relative">
-            <label for="map-search-input" class="sr-only">Search road corridor or district</label>
-            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-            <input type="search" id="map-search-input" oninput="applyMapFilters()" placeholder="Search road, highway, or district (e.g. NH-44, Ramban, Srinagar)..." class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs sm:text-sm rounded-lg pl-9 pr-3 py-2 focus:ring-2 focus:ring-blue-500">
+          <search class="flex-1 max-w-lg">
+            <form onsubmit="event.preventDefault(); searchMapPlace();" class="flex items-center gap-2">
+              <div class="relative flex-1">
+                <label for="map-search-input" class="sr-only">Search road corridor, town, or district</label>
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="search" id="map-search-input" oninput="applyMapFilters()" placeholder="Search corridor or J&K place (e.g. NH-44, Banihal, Patnitop)..." class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs sm:text-sm rounded-lg pl-9 pr-3 py-2 focus:ring-2 focus:ring-blue-500">
+              </div>
+              <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-2 rounded-lg transition whitespace-nowrap flex items-center gap-1 shadow-sm">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span>Find Place</span>
+              </button>
+            </form>
           </search>
 
           <!-- 1-Click Quick Filter Chips -->
@@ -285,28 +293,46 @@
           <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm relative">
             <div id="unified-map"></div>
             
-            <!-- Map Controls Overlay -->
-            <div class="absolute top-3 right-3 z-[1000] bg-white/95 backdrop-blur-md p-2 rounded-lg border border-slate-200 shadow-md text-xs space-y-1.5">
-              <div class="font-bold text-slate-700 text-[11px] pb-1 border-b border-slate-200 flex items-center gap-1">
-                <i data-lucide="layers" class="w-3.5 h-3.5"></i> Map Overlay Layers
+            <!-- Map Controls Overlay (Basemap + Overlay Layers) -->
+            <div class="absolute top-3 right-3 z-[1000] bg-white/95 backdrop-blur-md p-2 rounded-lg border border-slate-200 shadow-md text-xs w-48">
+              <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-200">
+                <span class="font-bold text-slate-700 text-[11px] flex items-center gap-1">
+                  <i data-lucide="globe" class="w-3.5 h-3.5 text-blue-600"></i> Map View
+                </span>
+                <button type="button" onclick="fitAllCorridorsOnMap()" title="Zoom to show all J&amp;K corridors" class="text-[10px] font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 px-1.5 py-0.5 rounded">
+                  Fit All
+                </button>
               </div>
-              <label class="flex items-center gap-2 cursor-pointer text-slate-600 hover:text-slate-900">
-                <input type="checkbox" id="layer-toggle-segments" checked onchange="toggleLayer('segments')" class="rounded text-blue-600">
-                <span>Road Segments &amp; Corridors</span>
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer text-slate-600 hover:text-slate-900">
-                <input type="checkbox" id="layer-toggle-incidents" checked onchange="toggleLayer('incidents')" class="rounded text-blue-600">
-                <span>Citizen Incident Pins</span>
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer text-slate-600 hover:text-slate-900">
-                <input type="checkbox" id="layer-toggle-hotspots" checked onchange="toggleLayer('hotspots')" class="rounded text-blue-600">
-                <span>Chronic Recurrence Hotspots</span>
-              </label>
+              <div class="grid grid-cols-3 gap-1 mb-2">
+                <button type="button" onclick="switchBasemap('street', this)" class="basemap-btn px-1.5 py-1 rounded text-[11px] font-semibold bg-blue-600 text-white transition">Street</button>
+                <button type="button" onclick="switchBasemap('terrain', this)" class="basemap-btn px-1.5 py-1 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Terrain</button>
+                <button type="button" onclick="switchBasemap('satellite', this)" class="basemap-btn px-1.5 py-1 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Satellite</button>
+              </div>
+
+              <details open class="pt-1 border-t border-slate-200">
+                <summary class="cursor-pointer font-bold text-slate-700 text-[11px] flex items-center gap-1 select-none">
+                  <i data-lucide="layers" class="w-3.5 h-3.5"></i> Layers
+                </summary>
+                <div class="space-y-1.5 pt-1.5">
+                  <label class="flex items-center gap-2 cursor-pointer text-slate-600 hover:text-slate-900">
+                    <input type="checkbox" id="layer-toggle-segments" checked onchange="toggleLayer('segments')" class="rounded text-blue-600">
+                    <span>Road Corridors</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer text-slate-600 hover:text-slate-900">
+                    <input type="checkbox" id="layer-toggle-incidents" checked onchange="toggleLayer('incidents')" class="rounded text-blue-600">
+                    <span>Citizen Incident Pins</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer text-slate-600 hover:text-slate-900">
+                    <input type="checkbox" id="layer-toggle-hotspots" checked onchange="toggleLayer('hotspots')" class="rounded text-blue-600">
+                    <span>Recurrence Hotspots</span>
+                  </label>
+                </div>
+              </details>
             </div>
           </div>
           <p class="text-xs text-slate-500 mt-2 flex items-center gap-1">
-            <i data-lucide="info" class="w-3.5 h-3.5 text-blue-500"></i>
-            <span>Click any corridor line or marker to open complete geotechnical history, rainfall logs, repair records, and risk factor breakdown.</span>
+            <i data-lucide="info" class="w-3.5 h-3.5 text-blue-500 shrink-0"></i>
+            <span>Switch between <strong>Street</strong>, <strong>Terrain</strong> (mountain slopes), and <strong>Satellite</strong> views. Click any road corridor, or click anywhere on the map to inspect coordinates &amp; report damage there.</span>
           </p>
         </div>
 
@@ -915,63 +941,81 @@
     <!-- ========================================== -->
     <section id="tab-content-model-arch" class="tab-pane hidden">
       <!-- Section Header -->
-      <div class="mb-5">
-        <div class="flex items-center gap-2">
-          <h2 class="text-xl font-bold text-slate-900">Data Governance &amp; Machine Learning Architecture</h2>
-          <span class="badge-demo-pill">Technical Specification</span>
+      <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-xl font-bold text-slate-900">Architecture, HackWithAditya 2026 &amp; AI Disclosure</h2>
+            <span class="badge-demo-pill">Smart Infrastructure &amp; AI Track</span>
+          </div>
+          <p class="text-sm text-slate-600">Modular Python + Web prototype aligned with Aditya University HackWithAditya 2026 evaluation criteria.</p>
         </div>
-        <p class="text-sm text-slate-600">Modular design demonstrating how heuristic demo assessments will seamlessly transition to validated ML models.</p>
+        <button type="button" onclick="testLiveBackendApi()" class="bg-blue-700 hover:bg-blue-600 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition self-start sm:self-center">
+          <i data-lucide="activity" class="w-4 h-4"></i>
+          <span>Verify Live Backend API</span>
+        </button>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+      <!-- Live API Verification Result -->
+      <div id="api-live-status-box" class="hidden mb-6 p-4 rounded-xl border text-xs" aria-live="polite"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         <!-- Architecture Explanation -->
         <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
           <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2 pb-2 border-b border-slate-200">
             <i data-lucide="layers" class="w-4 h-4 text-blue-600"></i>
-            <span>Architecture &amp; Swappable Model Pipeline</span>
+            <span>Live REST API &amp; Swappable Model Pipeline</span>
           </h3>
           <p class="text-xs text-slate-600 leading-relaxed">
-            The frontend communicates with a standardized REST contract:
-            <code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">/api/pothole-predictions</code> and 
-            <code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">/api/landslide-risks</code>.
-            Currently, our transparent rule-based algorithm scores each road segment using empirical civil engineering weights.
+            The Python backend (<code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">server.py</code>) serves active REST endpoints:
+            <code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">/api/pothole-predictions</code>,
+            <code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">/api/landslide-risks</code>,
+            <code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">/api/reports</code>, and
+            <code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">/api/predict</code>.
           </p>
           <div class="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono space-y-1 overflow-x-auto">
             <div class="text-slate-400"># Python ML Bridge Contract (ml_model_bridge.py)</div>
             <div>bridge = RoadRiskMLBridge(mode="rule_based_fallback")</div>
             <div>result = bridge.predict(segment, task="pothole")</div>
-            <div class="text-emerald-400"># Once trained weights .pkl are uploaded:</div>
-            <div>bridge.is_validated_ml = True  # Swaps seamlessly!</div>
+            <div class="text-emerald-400"># Level 2 48h Upgrade: load trained .pkl / .onnx weights</div>
+            <div>bridge.is_validated_ml = True  # Zero UI rewrite!</div>
           </div>
           <div class="text-xs text-slate-600 space-y-1">
-            <strong class="font-semibold text-slate-800">Future Machine Learning Models:</strong>
+            <strong class="font-semibold text-slate-800">Level 2 (48-Hour On-Campus) ML Roadmap:</strong>
             <ul class="list-disc pl-5 space-y-0.5 text-slate-500">
-              <li><strong>Pothole Prediction:</strong> XGBoost Regressor trained on pavement age, vehicle ESAL (Equivalent Single Axle Load), and moisture cycle.</li>
-              <li><strong>Landslide Susceptibility:</strong> Random Forest Classifier / Spatial Logistic Regression trained on DEM slope, lithology, and IMD rainfall telemetry.</li>
+              <li><strong>Pothole Prediction:</strong> XGBoost Regressor trained on pavement age, vehicle ESAL, and moisture cycle.</li>
+              <li><strong>Landslide Susceptibility:</strong> Random Forest Classifier trained on DEM slope, lithology, and IMD rainfall telemetry.</li>
             </ul>
           </div>
         </div>
 
-        <!-- Compliance & Truth In AI Checklist -->
+        <!-- Compliance, AI Disclosure & Truth Checklist -->
         <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
           <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2 pb-2 border-b border-slate-200">
             <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600"></i>
-            <span>Hackathon Prototype Compliance &amp; Truth Checklist</span>
+            <span>HackWithAditya 2026 Compliance &amp; AI Disclosure</span>
           </h3>
           <div class="space-y-2 text-xs">
-            <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-start gap-2">
-              <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+            <div class="p-2.5 bg-blue-50 border border-blue-200 rounded-lg flex items-start gap-2">
+              <i data-lucide="bot" class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
               <div>
-                <strong class="text-emerald-950">Clear Labeling:</strong>
-                <p class="text-emerald-800">All risk scores, charts, and forecasts are prominently tagged as DEMO / SIMULATED.</p>
+                <strong class="text-blue-950">Mandatory AI Tool Disclosure:</strong>
+                <p class="text-blue-900">AI coding assistants were used to help build UI accessibility and scaffolding. All domain risk weights, geospatial models, and automated tests are human-reviewed and documented in <code class="font-mono">HACKWITHADITYA.md</code>.</p>
               </div>
             </div>
 
             <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-start gap-2">
               <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
               <div>
-                <strong class="text-emerald-950">No Fake Emergency Alerts:</strong>
-                <p class="text-emerald-800">Prototype does not broadcast unauthorized public evacuation notifications or invent live warnings.</p>
+                <strong class="text-emerald-950">Track &amp; Prototype Credibility:</strong>
+                <p class="text-emerald-800">Built for <strong>Smart Infrastructure and Water</strong> &amp; <strong>AI for Bharat</strong> with working REST APIs, zero-pip Python runtime, and automated unit + HTTP tests.</p>
+              </div>
+            </div>
+
+            <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-start gap-2">
+              <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+              <div>
+                <strong class="text-emerald-950">Clear Demo Labeling &amp; No Fake Alerts:</strong>
+                <p class="text-emerald-800">All risk scores and telemetry are tagged as DEMO / SIMULATED and never broadcast unauthorized public evacuation warnings.</p>
               </div>
             </div>
 
@@ -979,15 +1023,7 @@
               <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
               <div>
                 <strong class="text-emerald-950">Unified Incident Store:</strong>
-                <p class="text-emerald-800">All modules share the exact same incident records. When a citizen files a report, the map and risk tables reflect it.</p>
-              </div>
-            </div>
-
-            <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-start gap-2">
-              <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
-              <div>
-                <strong class="text-emerald-950">Scientific Transparency:</strong>
-                <p class="text-emerald-800">Clear distinction between long-term terrain susceptibility and short-term weather forecasting.</p>
+                <p class="text-emerald-800">Citizen reports immediately update the map, risk ranking, and ticket tracker without disk cache files.</p>
               </div>
             </div>
           </div>
