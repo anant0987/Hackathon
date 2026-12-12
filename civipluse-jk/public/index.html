@@ -72,64 +72,64 @@
   </div>
 
   <!-- Main Government Header -->
-  <header class="bg-gov-navy text-white border-b border-slate-700 shadow-md">
-    <div class="max-w-7xl mx-auto px-4 py-2.5 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+  <header class="bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white border-b border-slate-800 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <!-- Branding & Emblems -->
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 bg-white/10 rounded-lg flex items-center justify-center border border-white/20 shadow-inner shrink-0">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 bg-gradient-to-br from-amber-400/25 to-blue-500/20 rounded-xl flex items-center justify-center border border-amber-400/40 shadow-inner shrink-0">
           <i data-lucide="shield-alert" class="w-6 h-6 text-amber-400"></i>
         </div>
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <span class="text-[10px] font-semibold text-slate-300 tracking-wider uppercase">Government of Jammu &amp; Kashmir</span>
-            <span class="text-[10px] bg-blue-900/60 text-blue-300 px-1.5 py-0.2 rounded border border-blue-700/50">PWD (R&amp;B) &bull; JKDMA</span>
+            <span class="text-[10px] bg-blue-500/20 text-blue-200 px-2 py-0.5 rounded-full border border-blue-400/30 font-medium">PWD (R&amp;B) &bull; JKDMA</span>
           </div>
-          <h1 class="text-lg font-extrabold tracking-tight text-white flex items-center gap-2 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-2 flex-wrap">
             CivicPulse J&amp;K
-            <span class="text-[11px] font-normal bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full">Road Risk &amp; Citizen Portal</span>
+            <span class="text-[11px] font-semibold bg-amber-400/15 text-amber-300 border border-amber-400/40 px-2.5 py-0.5 rounded-full">Smart Road Risk &amp; Early Warning</span>
           </h1>
         </div>
       </div>
 
       <!-- Quick Action Buttons -->
       <div class="flex items-center gap-2 self-end sm:self-center">
-        <button type="button" onclick="openReportModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition">
+        <button type="button" onclick="openReportModal()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 shadow-md shadow-emerald-950/30 transition">
           <i data-lucide="plus-circle" class="w-4 h-4"></i>
           <span>Report Road Damage</span>
         </button>
-        <button type="button" onclick="goToTicketTracker()" class="bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium px-3 py-2 rounded-lg border border-slate-600 flex items-center gap-1.5 transition">
-          <i data-lucide="search" class="w-3.5 h-3.5 text-sky-400"></i>
+        <button type="button" onclick="goToTicketTracker()" class="bg-white/10 hover:bg-white/15 text-white text-xs font-semibold px-3.5 py-2 rounded-lg border border-white/20 flex items-center gap-1.5 transition backdrop-blur-sm">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-sky-300"></i>
           <span>Track My Ticket</span>
         </button>
       </div>
     </div>
 
     <!-- Navigation Tabs -->
-    <nav class="bg-slate-900 border-t border-slate-800" aria-label="Main Portal Sections">
+    <nav class="bg-slate-950/60 border-t border-white/10 backdrop-blur-sm" aria-label="Main Portal Sections">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex space-x-1 overflow-x-auto scrollbar-none py-1.5">
-          <button type="button" id="nav-unified-map" onclick="switchTab('unified-map')" class="nav-tab-btn active px-3.5 py-2 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-2 transition text-white bg-blue-600 shadow-sm whitespace-nowrap">
+        <div class="flex space-x-1 overflow-x-auto scrollbar-none py-2">
+          <button type="button" id="nav-unified-map" onclick="switchTab('unified-map')" class="nav-tab-btn active px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition text-white bg-blue-600 shadow-sm whitespace-nowrap">
             <i data-lucide="map" class="w-4 h-4"></i>
             <span>Road Risk Map</span>
           </button>
-          <button type="button" id="nav-pothole-prediction" onclick="switchTab('pothole-prediction')" class="nav-tab-btn px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-slate-800 whitespace-nowrap">
+          <button type="button" id="nav-pothole-prediction" onclick="switchTab('pothole-prediction')" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
             <i data-lucide="activity" class="w-4 h-4 text-amber-400"></i>
             <span>Pothole Prediction</span>
           </button>
-          <button type="button" id="nav-landslide-risk" onclick="switchTab('landslide-risk')" class="nav-tab-btn px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-slate-800 whitespace-nowrap">
+          <button type="button" id="nav-landslide-risk" onclick="switchTab('landslide-risk')" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
             <i data-lucide="mountain" class="w-4 h-4 text-rose-400"></i>
             <span>Landslide &amp; Mountain Roads</span>
           </button>
-          <button type="button" id="nav-warning-centre" onclick="switchTab('warning-centre')" class="nav-tab-btn px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-slate-800 whitespace-nowrap">
+          <button type="button" id="nav-warning-centre" onclick="switchTab('warning-centre')" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
             <i data-lucide="bell" class="w-4 h-4 text-yellow-400"></i>
             <span>Early Warning Centre</span>
-            <span id="nav-alert-badge" class="bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">4</span>
+            <span id="nav-alert-badge" class="bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums">4</span>
           </button>
-          <button type="button" id="nav-citizen-portal" onclick="switchTab('citizen-portal')" class="nav-tab-btn px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-slate-800 whitespace-nowrap">
+          <button type="button" id="nav-citizen-portal" onclick="switchTab('citizen-portal')" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
             <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i>
             <span>Citizen Portal</span>
           </button>
-          <button type="button" id="nav-model-arch" onclick="switchTab('model-arch')" class="nav-tab-btn px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-slate-800 whitespace-nowrap">
+          <button type="button" id="nav-model-arch" onclick="switchTab('model-arch')" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
             <i data-lucide="code" class="w-4 h-4 text-indigo-400"></i>
             <span>How It Works</span>
           </button>
@@ -139,7 +139,54 @@
   </header>
 
   <!-- Main Container -->
-  <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6">
+  <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-5">
+
+    <!-- Live Command-Center KPI Strip -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+      <button type="button" onclick="switchTab('unified-map'); fitAllCorridorsOnMap();" class="civic-card civic-card-hover rounded-xl p-3.5 text-left flex items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide block">Monitored Corridors</span>
+          <span id="kpi-corridors-total" class="text-2xl font-extrabold text-slate-900 tabular-nums">10</span>
+          <span class="text-[11px] text-slate-500 block">NH-44, NH-244, NH-1, Mughal Rd</span>
+        </div>
+        <span class="p-2.5 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 shrink-0">
+          <i data-lucide="route" class="w-5 h-5"></i>
+        </span>
+      </button>
+
+      <button type="button" onclick="switchTab('unified-map'); applyMapPreset('high');" class="civic-card civic-card-hover rounded-xl p-3.5 text-left flex items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-semibold text-rose-700 uppercase tracking-wide block">High-Risk Corridors</span>
+          <span id="kpi-high-corridors" class="text-2xl font-extrabold text-rose-600 tabular-nums">5</span>
+          <span class="text-[11px] text-slate-500 block">Tap to highlight critical zones</span>
+        </div>
+        <span class="p-2.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 shrink-0">
+          <i data-lucide="alert-octagon" class="w-5 h-5"></i>
+        </span>
+      </button>
+
+      <button type="button" onclick="switchTab('pothole-prediction')" class="civic-card civic-card-hover rounded-xl p-3.5 text-left flex items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-semibold text-amber-700 uppercase tracking-wide block">Repeat Hotspots</span>
+          <span id="kpi-hotspots" class="text-2xl font-extrabold text-amber-600 tabular-nums">5</span>
+          <span class="text-[11px] text-slate-500 block">Chronic pothole recurrences</span>
+        </div>
+        <span class="p-2.5 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 shrink-0">
+          <i data-lucide="repeat" class="w-5 h-5"></i>
+        </span>
+      </button>
+
+      <button type="button" onclick="switchTab('warning-centre')" class="civic-card civic-card-hover rounded-xl p-3.5 text-left flex items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-semibold text-emerald-700 uppercase tracking-wide block">Active Alerts &amp; Reports</span>
+          <span id="kpi-active-issues" class="text-2xl font-extrabold text-slate-900 tabular-nums">8</span>
+          <span class="text-[11px] text-slate-500 block">Open warnings &amp; citizen tickets</span>
+        </div>
+        <span class="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 shrink-0">
+          <i data-lucide="bell-ring" class="w-5 h-5"></i>
+        </span>
+      </button>
+    </div>
 
     <!-- ========================================== -->
     <!-- TAB 1: UNIFIED RISK MAP                    -->
@@ -290,8 +337,15 @@
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Interactive Leaflet Canvas -->
         <div class="lg:col-span-2 relative">
-          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm relative">
+          <div class="civic-card rounded-2xl overflow-hidden relative ring-1 ring-slate-900/5">
             <div id="unified-map"></div>
+
+            <!-- Bottom-Left Floating Map Legend -->
+            <div class="absolute bottom-3 left-3 z-[1000] bg-white/95 backdrop-blur-md px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-md flex items-center gap-2.5 text-[11px] font-semibold">
+              <span class="inline-flex items-center gap-1 text-rose-700"><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>High</span>
+              <span class="inline-flex items-center gap-1 text-amber-700"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Moderate</span>
+              <span class="inline-flex items-center gap-1 text-emerald-700"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Low</span>
+            </div>
             
             <!-- Map Controls Overlay (Basemap + Overlay Layers) -->
             <div class="absolute top-3 right-3 z-[1000] bg-white/95 backdrop-blur-md p-2 rounded-lg border border-slate-200 shadow-md text-xs w-48">
@@ -370,30 +424,36 @@
                 <p id="panel-segment-highway" class="text-xs text-slate-500 mt-0.5">Chainage: KM 148.5 - KM 154.2</p>
               </div>
 
-              <!-- Dual Risk Scores -->
+              <!-- Dual Risk Scores with Visual Progress Meters -->
               <div class="grid grid-cols-2 gap-2.5">
-                <div class="p-3 bg-amber-50 rounded-lg border border-amber-200">
+                <div class="p-3 bg-gradient-to-br from-amber-50 to-orange-50/60 rounded-xl border border-amber-200">
                   <div class="text-[11px] font-semibold text-amber-800 uppercase flex items-center justify-between">
                     <span>Pothole Risk</span>
                     <i data-lucide="activity" class="w-3.5 h-3.5 text-amber-600"></i>
                   </div>
                   <div class="flex items-baseline gap-1 mt-1">
-                    <span id="panel-pothole-score" class="text-2xl font-black text-amber-900">82.4</span>
+                    <span id="panel-pothole-score" class="text-2xl font-black text-amber-950 tabular-nums">82.4</span>
                     <span class="text-xs text-amber-700">/ 100</span>
                   </div>
-                  <span id="panel-pothole-category" class="inline-block text-[10px] font-bold px-1.5 py-0.5 bg-amber-200 text-amber-900 rounded mt-1">HIGH RISK</span>
+                  <div class="w-full bg-amber-200/70 h-1.5 rounded-full overflow-hidden mt-2">
+                    <div id="panel-pothole-bar" class="bg-amber-600 h-1.5 rounded-full transition-all duration-300" style="width: 82%"></div>
+                  </div>
+                  <span id="panel-pothole-category" class="inline-block text-[10px] font-bold px-1.5 py-0.5 bg-amber-200 text-amber-900 rounded mt-2">HIGH RISK</span>
                 </div>
 
-                <div class="p-3 bg-rose-50 rounded-lg border border-rose-200">
+                <div class="p-3 bg-gradient-to-br from-rose-50 to-red-50/60 rounded-xl border border-rose-200">
                   <div class="text-[11px] font-semibold text-rose-800 uppercase flex items-center justify-between">
                     <span>Landslide Risk</span>
                     <i data-lucide="mountain" class="w-3.5 h-3.5 text-rose-600"></i>
                   </div>
                   <div class="flex items-baseline gap-1 mt-1">
-                    <span id="panel-landslide-score" class="text-2xl font-black text-rose-900">88.5</span>
+                    <span id="panel-landslide-score" class="text-2xl font-black text-rose-950 tabular-nums">88.5</span>
                     <span class="text-xs text-rose-700">/ 100</span>
                   </div>
-                  <span id="panel-landslide-category" class="inline-block text-[10px] font-bold px-1.5 py-0.5 bg-rose-200 text-rose-900 rounded mt-1">HIGH RISK</span>
+                  <div class="w-full bg-rose-200/70 h-1.5 rounded-full overflow-hidden mt-2">
+                    <div id="panel-landslide-bar" class="bg-rose-600 h-1.5 rounded-full transition-all duration-300" style="width: 88%"></div>
+                  </div>
+                  <span id="panel-landslide-category" class="inline-block text-[10px] font-bold px-1.5 py-0.5 bg-rose-200 text-rose-900 rounded mt-2">HIGH RISK</span>
                 </div>
               </div>
 

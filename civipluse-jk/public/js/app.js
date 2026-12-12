@@ -89,6 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
   renderAlerts();
   renderCitizenFeed();
   updateAlertTicker();
+  updateHeroKpis();
   selectSegmentForQuickPanel(currentSelectedSegmentId);
 
   // Initialize Lucide icons
@@ -181,6 +182,7 @@ function initWeatherScenario() {
       updateLandslideChart();
       selectSegmentForQuickPanel(currentSelectedSegmentId);
       updateAlertTicker();
+      updateHeroKpis();
 
       if (window.lucide) window.lucide.createIcons();
     });
@@ -712,6 +714,32 @@ function populateCorridorQuickJump() {
   `).join('');
 }
 
+function updateHeroKpis() {
+  const segs = window.CIVIC_DATA.segments;
+  let highCorridors = 0;
+  let hotspots = 0;
+
+  segs.forEach(seg => {
+    const pEval = riskEngine.evaluatePotholeRisk(seg, weatherMultiplier);
+    const lEval = riskEngine.evaluateLandslideRisk(seg, weatherMultiplier);
+    if (Math.max(pEval.score, lEval.score) >= 70) highCorridors++;
+    if (seg.is_recurrence_hotspot) hotspots++;
+  });
+
+  const activeAlerts = window.CIVIC_DATA.warning_alerts.filter(a => a.status !== 'Resolved').length;
+  const activeReports = window.CIVIC_DATA.citizen_reports.filter(r => r.status !== 'Resolved').length;
+
+  const totalEl = document.getElementById('kpi-corridors-total');
+  const highEl = document.getElementById('kpi-high-corridors');
+  const hotEl = document.getElementById('kpi-hotspots');
+  const issuesEl = document.getElementById('kpi-active-issues');
+
+  if (totalEl) totalEl.textContent = segs.length;
+  if (highEl) highEl.textContent = highCorridors;
+  if (hotEl) hotEl.textContent = hotspots;
+  if (issuesEl) issuesEl.textContent = activeAlerts + activeReports;
+}
+
 function stepSelectedSegment(delta) {
   const segs = window.CIVIC_DATA.segments;
   const idx = segs.findIndex(s => s.id === currentSelectedSegmentId);
@@ -757,23 +785,35 @@ function selectSegmentForQuickPanel(segmentId, focusOnMap = false) {
   const hwyEl = document.getElementById('panel-segment-highway');
   if (hwyEl) hwyEl.textContent = `${seg.highway} • ${seg.chainage_km} (${seg.terrain_type})`;
 
-  // Scores
+  // Scores & visual progress meters
   const pScoreEl = document.getElementById('panel-pothole-score');
   if (pScoreEl) pScoreEl.textContent = pEval.score;
+
+  const pBarEl = document.getElementById('panel-pothole-bar');
+  if (pBarEl) {
+    pBarEl.style.width = `${Math.min(100, Math.max(4, pEval.score))}%`;
+    pBarEl.className = `h-1.5 rounded-full transition-all duration-300 ${pEval.score >= 70 ? 'bg-rose-600' : (pEval.score >= 40 ? 'bg-amber-500' : 'bg-emerald-500')}`;
+  }
 
   const pCatEl = document.getElementById('panel-pothole-category');
   if (pCatEl) {
     pCatEl.textContent = `${pEval.category.toUpperCase()} RISK`;
-    pCatEl.className = `inline-block text-[10px] font-bold px-1.5 py-0.5 rounded mt-1 ${pEval.badgeColor}`;
+    pCatEl.className = `inline-block text-[10px] font-bold px-1.5 py-0.5 rounded mt-2 ${pEval.badgeColor}`;
   }
 
   const lScoreEl = document.getElementById('panel-landslide-score');
   if (lScoreEl) lScoreEl.textContent = lEval.score;
 
+  const lBarEl = document.getElementById('panel-landslide-bar');
+  if (lBarEl) {
+    lBarEl.style.width = `${Math.min(100, Math.max(4, lEval.score))}%`;
+    lBarEl.className = `h-1.5 rounded-full transition-all duration-300 ${lEval.score >= 70 ? 'bg-rose-600' : (lEval.score >= 42 ? 'bg-amber-500' : 'bg-emerald-500')}`;
+  }
+
   const lCatEl = document.getElementById('panel-landslide-category');
   if (lCatEl) {
     lCatEl.textContent = `${lEval.category.toUpperCase()} RISK`;
-    lCatEl.className = `inline-block text-[10px] font-bold px-1.5 py-0.5 rounded mt-1 ${lEval.badgeColor}`;
+    lCatEl.className = `inline-block text-[10px] font-bold px-1.5 py-0.5 rounded mt-2 ${lEval.badgeColor}`;
   }
 
   // Hotspot Flag
@@ -1213,6 +1253,7 @@ function acknowledgeAlert(alertId) {
     syncPostToApi(`/api/alerts/${encodeURIComponent(alertId)}/acknowledge`, { acknowledged_by: alert.acknowledged_by });
     renderAlerts();
     updateAlertTicker();
+    updateHeroKpis();
     alertToast(`Alert ${alertId} acknowledged and assigned to field engineer.`);
   }
 }
@@ -1226,6 +1267,7 @@ function resolveAlert(alertId) {
     syncPostToApi(`/api/alerts/${encodeURIComponent(alertId)}/resolve`, { resolution_notes: alert.resolution_notes });
     renderAlerts();
     updateAlertTicker();
+    updateHeroKpis();
     alertToast(`Alert ${alertId} marked as Resolved.`);
   }
 }
@@ -1635,6 +1677,7 @@ function handleReportSubmit(e) {
   renderHotspotsList();
   renderCitizenFeed();
   renderRecentSubmittedTickets();
+  updateHeroKpis();
 
   alertToast(`Report submitted! Ticket ID: ${newTicketId}`);
   switchTab('citizen-portal');
