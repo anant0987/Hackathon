@@ -2,6 +2,9 @@
 Integration Tests for CivicPulse J&K Local HTTP REST Server
 """
 
+import sys
+sys.dont_write_bytecode = True
+
 import unittest
 import urllib.request
 import json
@@ -37,6 +40,12 @@ class TestServerEndpoints(unittest.TestCase):
         for script in ["data.js", "riskEngine.js", "app.js"]:
             req = urllib.request.urlopen(f"{SERVER_BASE}/js/{script}", timeout=5)
             self.assertEqual(req.getcode(), 200, f"Failed to fetch {script}")
+
+    def test_no_cache_headers(self):
+        req = urllib.request.urlopen(f"{SERVER_BASE}/index.html", timeout=5)
+        self.assertIn("no-store", req.headers.get("Cache-Control", ""))
+        self.assertEqual(req.headers.get("Pragma"), "no-cache")
+        self.assertEqual(req.headers.get("Expires"), "0")
 
 if __name__ == '__main__':
     unittest.main()

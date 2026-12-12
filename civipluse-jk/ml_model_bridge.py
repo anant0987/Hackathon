@@ -15,6 +15,9 @@ In compliance with hackathon prototype guidelines:
   so real model weights (.pkl / .onnx) can be swapped in without modifying the frontend.
 """
 
+import sys
+sys.dont_write_bytecode = True
+
 import json
 from typing import Dict, Any, List
 

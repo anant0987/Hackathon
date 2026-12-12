@@ -20,6 +20,8 @@ let activeAlertFilter = "all";
 let weatherMultiplier = 1.0; // 1.0 = Monsoon Window, 0.5 = Dry Season
 let landslideChartInstance = null;
 let modalRainfallChartInstance = null;
+let pendingReportCoordinates = null;
+const recentSubmittedTickets = [];
 
 // Initialize when DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
@@ -27,6 +29,8 @@ document.addEventListener('DOMContentLoaded', () => {
   
   initNavigation();
   initWeatherScenario();
+  initDialogLightDismissFallback();
+  populateCorridorQuickJump();
   initUnifiedMap();
   renderPotholeTable();
   renderHotspotsList();
@@ -42,6 +46,33 @@ document.addEventListener('DOMContentLoaded', () => {
     window.lucide.createIcons();
   }
 });
+
+// Fallback light-dismiss for browsers without native <dialog closedby="any">
+function initDialogLightDismissFallback() {
+  if ('closedBy' in HTMLDialogElement.prototype) return;
+  const outside = (e, dialog) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
+    dialog.addEventListener('pointerup', (e) => {
+      if (pressedOutside && outside(e, dialog)) dialog.close();
+    });
+  }
+}
+
+function goToTicketTracker() {
+  switchTab('citizen-portal');
+  setTimeout(() => {
+    const input = document.getElementById('ticket-search-input');
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  }, 100);
+}
 
 // ==========================================
 // NAVIGATION & TABS
@@ -130,7 +161,7 @@ function initUnifiedMap() {
   updateMapLayers();
 }
 
-function updateMapLayers() {
+function updateMapLayers(shouldZoomToMatch = false) {
   if (!unifiedMap) return;
 
   // Clear existing layers
@@ -141,6 +172,7 @@ function updateMapLayers() {
   incidentMarkers = [];
   hotspotCircles = [];
 
+  const searchQuery = (document.getElementById('map-search-input')?.value || '').trim().toLowerCase();
   const districtFilter = document.getElementById('map-filter-district')?.value || 'all';
   const segmentFilter = document.getElementById('map-filter-segment')?.value || 'all';
   const typeFilter = document.getElementById('map-filter-type')?.value || 'all';
@@ -149,12 +181,17 @@ function updateMapLayers() {
 
   let renderedSegmentsCount = 0;
   let renderedIncidentsCount = 0;
+  const matchedBounds = [];
 
   // 1. Draw Road Segments (Polylines)
   if (typeFilter !== 'citizen') {
     window.CIVIC_DATA.segments.forEach(seg => {
       if (districtFilter !== 'all' && seg.district !== districtFilter) return;
       if (segmentFilter !== 'all' && seg.id !== segmentFilter) return;
+      if (searchQuery) {
+        const hay = `${seg.name} ${seg.short_name} ${seg.district} ${seg.highway} ${seg.chainage_km}`.toLowerCase();
+        if (!hay.includes(searchQuery)) return;
+      }
 
       const pEval = riskEngine.evaluatePotholeRisk(seg, weatherMultiplier);
       const lEval = riskEngine.evaluateLandslideRisk(seg, weatherMultiplier);
@@ -179,6 +216,7 @@ function updateMapLayers() {
       if (typeFilter === 'recurrence' && !pEval.isRecurrenceHotspot) return;
 
       renderedSegmentsCount++;
+      seg.coordinates.forEach(pt => matchedBounds.push(pt));
 
       const polyline = L.polyline(seg.coordinates, {
         color: lineColor,
@@ -242,8 +280,13 @@ function updateMapLayers() {
       if (districtFilter !== 'all' && report.district !== districtFilter) return;
       if (segmentFilter !== 'all' && report.road_segment_id !== segmentFilter) return;
       if (statusFilter !== 'all' && report.status !== statusFilter) return;
+      if (searchQuery) {
+        const hay = `${report.id} ${report.title} ${report.road_name} ${report.district} ${report.description}`.toLowerCase();
+        if (!hay.includes(searchQuery)) return;
+      }
 
       renderedIncidentsCount++;
+      matchedBounds.push(report.coordinates);
 
       let markerColor = "#3b82f6"; // blue
       let iconSymbol = "📍";
@@ -296,34 +339,92 @@ function updateMapLayers() {
   // Update Result Counter
   const counterEl = document.getElementById('filter-results-counter');
   if (counterEl) {
-    counterEl.innerHTML = `Showing <strong class="text-slate-800">${renderedSegmentsCount} road corridors</strong> and <strong class="text-slate-800">${renderedIncidentsCount} verified incidents</strong>.`;
+    counterEl.innerHTML = `Showing <strong class="text-slate-800">${renderedSegmentsCount} corridors</strong> and <strong class="text-slate-800">${renderedIncidentsCount} incidents</strong>`;
+  }
+
+  if (shouldZoomToMatch && matchedBounds.length > 0) {
+    unifiedMap.fitBounds(L.latLngBounds(matchedBounds), { padding: [45, 45], maxZoom: 12 });
   }
 }
 
-function applyMapFilters() {
-  updateMapLayers();
+function applyMapFilters(shouldZoom = false) {
+  updateMapLayers(shouldZoom);
+}
+
+function applyMapPreset(preset, btnEl) {
+  const typeSelect = document.getElementById('map-filter-type');
+  const riskSelect = document.getElementById('map-filter-risk');
+  if (typeSelect) typeSelect.value = 'all';
+  if (riskSelect) riskSelect.value = 'all';
+
+  if (preset === 'high' && riskSelect) {
+    riskSelect.value = 'High';
+  } else if (preset === 'recurrence' && typeSelect) {
+    typeSelect.value = 'recurrence';
+  } else if (preset === 'landslide' && typeSelect) {
+    typeSelect.value = 'landslide';
+  } else if (preset === 'citizen' && typeSelect) {
+    typeSelect.value = 'citizen';
+  }
+
+  // Highlight active chip cleanly
+  document.querySelectorAll('.map-preset-chip').forEach(chip => {
+    chip.classList.remove('ring-2', 'ring-offset-1', 'ring-blue-500');
+  });
+  if (btnEl) {
+    btnEl.classList.add('ring-2', 'ring-offset-1', 'ring-blue-500');
+  }
+
+  updateMapLayers(preset !== 'all');
 }
 
 function resetMapFilters() {
+  if (document.getElementById('map-search-input')) document.getElementById('map-search-input').value = '';
   if (document.getElementById('map-filter-district')) document.getElementById('map-filter-district').value = 'all';
   if (document.getElementById('map-filter-segment')) document.getElementById('map-filter-segment').value = 'all';
   if (document.getElementById('map-filter-type')) document.getElementById('map-filter-type').value = 'all';
   if (document.getElementById('map-filter-risk')) document.getElementById('map-filter-risk').value = 'all';
   if (document.getElementById('map-filter-status')) document.getElementById('map-filter-status').value = 'all';
-  updateMapLayers();
+  document.querySelectorAll('.map-preset-chip').forEach(chip => {
+    chip.classList.remove('ring-2', 'ring-offset-1', 'ring-blue-500');
+  });
+  updateMapLayers(false);
+  if (unifiedMap) unifiedMap.setView([33.55, 75.0], 8);
 }
 
 function toggleLayer(layerName) {
   updateMapLayers();
 }
 
+function populateCorridorQuickJump() {
+  const select = document.getElementById('panel-quick-jump');
+  if (!select) return;
+  select.innerHTML = window.CIVIC_DATA.segments.map((s, idx) => `
+    <option value="${s.id}">${idx + 1}/${window.CIVIC_DATA.segments.length}: ${s.short_name}</option>
+  `).join('');
+}
+
+function stepSelectedSegment(delta) {
+  const segs = window.CIVIC_DATA.segments;
+  const idx = segs.findIndex(s => s.id === currentSelectedSegmentId);
+  const nextIdx = (idx + delta + segs.length) % segs.length;
+  selectSegmentForQuickPanel(segs[nextIdx].id, true);
+}
+
 // ==========================================
 // CORRIDOR QUICK INSPECTION PANEL
 // ==========================================
-function selectSegmentForQuickPanel(segmentId) {
+function selectSegmentForQuickPanel(segmentId, focusOnMap = false) {
   currentSelectedSegmentId = segmentId;
   const seg = window.CIVIC_DATA.segments.find(s => s.id === segmentId);
   if (!seg) return;
+
+  const quickJump = document.getElementById('panel-quick-jump');
+  if (quickJump) quickJump.value = segmentId;
+
+  if (focusOnMap && unifiedMap && seg.coordinates?.length) {
+    unifiedMap.fitBounds(L.latLngBounds(seg.coordinates), { padding: [50, 50], maxZoom: 12 });
+  }
 
   const emptyPanel = document.getElementById('quick-panel-empty');
   const contentPanel = document.getElementById('quick-panel-content');
@@ -342,7 +443,7 @@ function selectSegmentForQuickPanel(segmentId) {
   if (titleEl) titleEl.textContent = seg.name;
 
   const hwyEl = document.getElementById('panel-segment-highway');
-  if (hwyEl) hwyEl.textContent = `${seg.highway} &bull; ${seg.chainage_km} (${seg.terrain_type})`;
+  if (hwyEl) hwyEl.textContent = `${seg.highway} • ${seg.chainage_km} (${seg.terrain_type})`;
 
   // Scores
   const pScoreEl = document.getElementById('panel-pothole-score');
@@ -838,7 +939,28 @@ function renderCitizenFeed() {
   const container = document.getElementById('citizen-reports-feed');
   if (!container) return;
 
-  container.innerHTML = window.CIVIC_DATA.citizen_reports.map(report => {
+  const query = (document.getElementById('citizen-feed-search')?.value || '').trim().toLowerCase();
+  const statusFilter = document.getElementById('citizen-feed-status')?.value || 'all';
+
+  const filtered = window.CIVIC_DATA.citizen_reports.filter(report => {
+    if (statusFilter !== 'all' && report.status !== statusFilter) return false;
+    if (query) {
+      const hay = `${report.id} ${report.title} ${report.district} ${report.road_name} ${report.description}`.toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    container.innerHTML = `
+      <div class="p-8 text-center text-xs text-slate-500">
+        No citizen reports match your search filter. Try clearing the search box or switching status to "All Statuses".
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = filtered.map(report => {
     return `
       <div class="p-4 hover:bg-slate-50 transition flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-xs">
         <div class="space-y-1 max-w-2xl">
@@ -952,24 +1074,146 @@ function viewTicketDirect(ticketId) {
   document.getElementById('ticket-search-input')?.scrollIntoView({ behavior: 'smooth' });
 }
 
-// ==========================================
-// SUBMIT REPORT MODAL
-// ==========================================
-function openReportModal() {
-  const modal = document.getElementById('modal-report-damage');
-  if (modal) {
-    modal.classList.remove('hidden');
-    updateReportRoadOptions();
-    if (window.lucide) window.lucide.createIcons();
+function renderRecentSubmittedTickets() {
+  const strip = document.getElementById('recent-tickets-strip');
+  if (!strip) return;
+  if (recentSubmittedTickets.length === 0) {
+    strip.innerHTML = '';
+    return;
   }
+  strip.innerHTML = `
+    <span class="text-slate-400">|</span>
+    <span class="text-emerald-700 font-semibold">Yours:</span>
+    ${recentSubmittedTickets.map(id => `
+      <button type="button" onclick="viewTicketDirect('${id}')" class="px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-mono text-[11px] font-bold transition">${id}</button>
+    `).join('')}
+  `;
+}
+
+// ==========================================
+// SUBMIT REPORT MODAL (<dialog>)
+// ==========================================
+function openReportModal(preselectedSegmentId = null) {
+  const modal = document.getElementById('modal-report-damage');
+  if (!modal) return;
+
+  pendingReportCoordinates = null;
+  const gpsStatus = document.getElementById('report-gps-status');
+  if (gpsStatus) {
+    gpsStatus.textContent = '';
+    gpsStatus.classList.add('hidden');
+  }
+
+  const targetSegId = preselectedSegmentId || currentSelectedSegmentId;
+  const seg = window.CIVIC_DATA.segments.find(s => s.id === targetSegId);
+  const districtEl = document.getElementById('report-district');
+  if (seg && districtEl) {
+    districtEl.value = seg.district;
+  }
+
+  updateReportRoadOptions(seg ? seg.id : null);
+
+  if (typeof modal.showModal === 'function') {
+    modal.showModal();
+  } else {
+    modal.setAttribute('open', '');
+  }
+  if (window.lucide) window.lucide.createIcons();
 }
 
 function closeReportModal() {
   const modal = document.getElementById('modal-report-damage');
-  if (modal) modal.classList.add('hidden');
+  if (!modal) return;
+  if (typeof modal.close === 'function' && modal.open) {
+    modal.close();
+  } else {
+    modal.removeAttribute('open');
+  }
 }
 
-function updateReportRoadOptions() {
+function applyReportPreset(preset) {
+  const presets = {
+    pothole: {
+      title: 'Deep pothole / broken road surface',
+      type: 'Pothole / Road Damage',
+      severity: 'High',
+      desc: 'Deep pothole causing vehicles to swerve or slow down suddenly.'
+    },
+    landslide: {
+      title: 'Landslide debris / falling rocks on road',
+      type: 'Landslide / Rockfall',
+      severity: 'High',
+      desc: 'Rocks and mud debris partially blocking carriageway.'
+    },
+    subsidence: {
+      title: 'Road sinking / pavement crack',
+      type: 'Road Subsidence',
+      severity: 'High',
+      desc: 'Road surface is sinking with visible longitudinal cracks.'
+    },
+    drain: {
+      title: 'Blocked roadside drain / waterlogging',
+      type: 'Blockage & Washout',
+      severity: 'Moderate',
+      desc: 'Blocked drain causing rainwater to flood onto the road.'
+    }
+  };
+  const p = presets[preset];
+  if (!p) return;
+
+  const titleEl = document.getElementById('report-title');
+  const typeEl = document.getElementById('report-type');
+  const sevEl = document.getElementById('report-severity');
+  const descEl = document.getElementById('report-desc');
+
+  if (titleEl) titleEl.value = p.title;
+  if (typeEl) typeEl.value = p.type;
+  if (sevEl) sevEl.value = p.severity;
+  if (descEl && !descEl.value.trim()) descEl.value = p.desc;
+  if (descEl) descEl.focus();
+}
+
+function useMyLocationForReport() {
+  const gpsStatus = document.getElementById('report-gps-status');
+  if (!gpsStatus) return;
+  gpsStatus.classList.remove('hidden');
+
+  if (!navigator.geolocation) {
+    gpsStatus.textContent = 'GPS not supported in this browser — using selected road corridor coordinates.';
+    return;
+  }
+
+  gpsStatus.textContent = 'Detecting your GPS location...';
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const { latitude, longitude } = pos.coords;
+      pendingReportCoordinates = [latitude, longitude];
+      gpsStatus.textContent = `GPS captured (${latitude.toFixed(4)}, ${longitude.toFixed(4)}) — matched nearest corridor.`;
+
+      // Snap to nearest road corridor automatically
+      let nearest = null;
+      let bestDist = Infinity;
+      window.CIVIC_DATA.segments.forEach(s => {
+        const d = Math.hypot(s.center[0] - latitude, s.center[1] - longitude);
+        if (d < bestDist) {
+          bestDist = d;
+          nearest = s;
+        }
+      });
+      if (nearest) {
+        const districtEl = document.getElementById('report-district');
+        if (districtEl) districtEl.value = nearest.district;
+        updateReportRoadOptions(nearest.id);
+      }
+    },
+    () => {
+      gpsStatus.textContent = 'Location permission declined — using selected road corridor coordinates.';
+    },
+    { timeout: 6000 }
+  );
+}
+
+function updateReportRoadOptions(preferredSegmentId = null) {
   const district = document.getElementById('report-district')?.value || 'Ramban';
   const roadSelect = document.getElementById('report-road-segment');
   if (!roadSelect) return;
@@ -981,24 +1225,32 @@ function updateReportRoadOptions() {
     roadSelect.innerHTML = segments.map(s => `
       <option value="${s.id}">${s.name} (${s.chainage_km})</option>
     `).join('');
+    if (preferredSegmentId && segments.some(s => s.id === preferredSegmentId)) {
+      roadSelect.value = preferredSegmentId;
+    }
   }
 }
 
 function handleReportSubmit(e) {
   e.preventDefault();
-  const title = document.getElementById('report-title').value;
+  const title = document.getElementById('report-title').value.trim();
   const district = document.getElementById('report-district').value;
   const type = document.getElementById('report-type').value;
   const segmentId = document.getElementById('report-road-segment').value || 'SEG-JK-001';
-  const chainage = document.getElementById('report-chainage').value || 'KM Marker';
+  const chainage = document.getElementById('report-chainage').value.trim() || 'Reported Location';
   const severity = document.getElementById('report-severity').value;
-  const citizen = document.getElementById('report-citizen').value;
-  const desc = document.getElementById('report-desc').value;
+  const citizen = document.getElementById('report-citizen').value.trim() || 'Anonymous Citizen';
+  const desc = document.getElementById('report-desc').value.trim();
   const isRepeat = document.getElementById('report-repeat').checked;
 
   const linkedSegment = window.CIVIC_DATA.segments.find(s => s.id === segmentId) || window.CIVIC_DATA.segments[0];
 
   const newTicketId = `JK-PWD-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+  const coords = pendingReportCoordinates || [
+    linkedSegment.center[0] + (Math.random() - 0.5) * 0.01,
+    linkedSegment.center[1] + (Math.random() - 0.5) * 0.01
+  ];
+
   const newReport = {
     id: newTicketId,
     title,
@@ -1007,10 +1259,7 @@ function handleReportSubmit(e) {
     road_segment_id: segmentId,
     road_name: linkedSegment.name,
     chainage,
-    coordinates: [
-      linkedSegment.center[0] + (Math.random() - 0.5) * 0.01,
-      linkedSegment.center[1] + (Math.random() - 0.5) * 0.01
-    ],
+    coordinates: coords,
     severity,
     status: "Active",
     reported_date: new Date().toISOString(),
@@ -1026,6 +1275,7 @@ function handleReportSubmit(e) {
 
   // Add to shared records
   window.CIVIC_DATA.citizen_reports.unshift(newReport);
+  recentSubmittedTickets.unshift(newTicketId);
   linkedSegment.previous_pothole_reports_count = (linkedSegment.previous_pothole_reports_count || 0) + 1;
   if (isRepeat) {
     linkedSegment.repeated_damage_count = (linkedSegment.repeated_damage_count || 0) + 1;
@@ -1040,13 +1290,15 @@ function handleReportSubmit(e) {
   renderPotholeTable();
   renderHotspotsList();
   renderCitizenFeed();
+  renderRecentSubmittedTickets();
 
-  alertToast(`Grievance submitted successfully! Generated Ticket ID: ${newTicketId}`);
+  alertToast(`Report submitted! Ticket ID: ${newTicketId}`);
+  switchTab('citizen-portal');
   viewTicketDirect(newTicketId);
 }
 
 // ==========================================
-// FULL GEOTECHNICAL & REPAIR AUDIT MODAL
+// FULL GEOTECHNICAL & REPAIR AUDIT MODAL (<dialog>)
 // ==========================================
 function openFullInspectionModal(segmentId) {
   const seg = window.CIVIC_DATA.segments.find(s => s.id === segmentId);
@@ -1061,7 +1313,7 @@ function openFullInspectionModal(segmentId) {
 
   // Set titles
   document.getElementById('modal-audit-title').textContent = seg.name;
-  document.getElementById('modal-audit-sub').textContent = `${seg.district} District &bull; ${seg.highway} &bull; ${seg.chainage_km} &bull; ${seg.terrain_type}`;
+  document.getElementById('modal-audit-sub').textContent = `${seg.district} District • ${seg.highway} • ${seg.chainage_km} • ${seg.terrain_type}`;
 
   const maxScore = Math.max(pEval.score, lEval.score);
   const badgeEl = document.getElementById('modal-audit-badge');
@@ -1160,13 +1412,22 @@ function openFullInspectionModal(segmentId) {
     }
   }
 
-  modal.classList.remove('hidden');
+  if (typeof modal.showModal === 'function') {
+    modal.showModal();
+  } else {
+    modal.setAttribute('open', '');
+  }
   if (window.lucide) window.lucide.createIcons();
 }
 
 function closeFullInspectionModal() {
   const modal = document.getElementById('modal-full-inspection');
-  if (modal) modal.classList.add('hidden');
+  if (!modal) return;
+  if (typeof modal.close === 'function' && modal.open) {
+    modal.close();
+  } else {
+    modal.removeAttribute('open');
+  }
 }
 
 function renderModalRainfallChart(seg) {
@@ -1222,20 +1483,33 @@ function requestInspection(locationName, inspectionType) {
   alertToast(`Inspection Order Dispatched: "${inspectionType}" assigned to ${locationName} field division.`);
 }
 
-// Simple Toast Alert Notification
+// Accessible Status Toast Notification
 function alertToast(msg) {
   const existing = document.getElementById('civic-toast');
   if (existing) existing.remove();
 
   const toast = document.createElement('div');
   toast.id = 'civic-toast';
-  toast.className = 'fixed bottom-5 right-5 z-[9999] bg-slate-900 text-white text-xs px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 border border-slate-700 animate-bounce';
-  toast.innerHTML = `
-    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-    <span>${msg}</span>
-  `;
+  toast.setAttribute('role', 'status');
+  toast.setAttribute('aria-live', 'polite');
+  toast.className = 'civic-toast-enter fixed bottom-5 right-5 z-[9999] bg-slate-900 text-white text-xs px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-slate-700 max-w-md';
+
+  const dot = document.createElement('span');
+  dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+
+  const text = document.createElement('span');
+  text.textContent = msg;
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.setAttribute('aria-label', 'Dismiss notification');
+  closeBtn.className = 'text-slate-400 hover:text-white font-bold ml-1 px-1';
+  closeBtn.textContent = '×';
+  closeBtn.onclick = () => toast.remove();
+
+  toast.append(dot, text, closeBtn);
   document.body.appendChild(toast);
   setTimeout(() => {
-    toast.remove();
+    if (toast.isConnected) toast.remove();
   }, 4500);
 }

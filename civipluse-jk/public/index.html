@@ -39,97 +39,99 @@
   <!-- Government Tricolor Bar -->
   <div class="gov-tricolor-strip"></div>
 
-  <!-- Prototype Advisory Banner -->
-  <div class="bg-amber-100 border-b border-amber-300 text-amber-900 px-4 py-2 text-xs md:text-sm font-medium flex flex-wrap items-center justify-between gap-2 shadow-sm">
-    <div class="flex items-center gap-2">
+  <!-- Compact Prototype Advisory & Weather Simulation Bar -->
+  <div class="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-1.5 text-xs font-medium flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2 flex-wrap">
       <span class="bg-amber-700 text-white font-bold text-[10px] px-2 py-0.5 rounded tracking-wider uppercase">DEMO PROTOTYPE</span>
-      <span><strong>HACKATHON EVALUATION MODE:</strong> Predictive models, soil moisture telemetry, and landslide alerts are simulated demo assessments. Never treat simulated alerts as official government evacuation orders.</span>
+      <span class="text-amber-900">Simulated road risk demo &mdash; not an official evacuation order.</span>
+      <details class="inline-block">
+        <summary class="cursor-pointer text-amber-800 underline hover:text-amber-950 font-semibold">Details</summary>
+        <span class="block sm:inline sm:ml-1 text-[11px] text-amber-800">All predictive scores and soil moisture telemetry use transparent heuristic rules and simulated datasets. Check J&amp;K Traffic Police (Ramban TCU: 9419993745) for live travel clearance.</span>
+      </details>
     </div>
-    <div class="flex items-center gap-3">
-      <span class="text-xs text-amber-800 hidden lg:inline">Weather Simulation Scenario:</span>
-      <select id="weather-scenario-select" class="bg-white border border-amber-300 text-amber-950 text-xs rounded px-2.5 py-1 font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-sm cursor-pointer">
-        <option value="monsoon" selected>🌧️ Monsoon Infiltration Window (High Rain & Moisture)</option>
-        <option value="dry">☀️ Dry Season Baseline (Normal Precipitation)</option>
+    <div class="flex items-center gap-2">
+      <label for="weather-scenario-select" class="text-[11px] text-amber-900 font-semibold hidden md:inline">Weather:</label>
+      <select id="weather-scenario-select" class="bg-white border border-amber-300 text-amber-950 text-xs rounded-md px-2 py-1 font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-sm cursor-pointer">
+        <option value="monsoon" selected>🌧️ Monsoon Window (High Rain)</option>
+        <option value="dry">☀️ Dry Season Baseline</option>
       </select>
     </div>
   </div>
 
   <!-- High-Priority Demo Alerts Ticker Banner -->
-  <div id="emergency-alert-banner" class="bg-rose-900 text-white px-4 py-2 text-xs md:text-sm flex items-center justify-between gap-3 border-b border-rose-950 transition-all">
-    <div class="flex items-center gap-2.5 overflow-hidden">
-      <span class="warning-pulse-beacon flex h-2.5 w-2.5 rounded-full bg-rose-400"></span>
-      <span class="font-bold uppercase tracking-wider text-rose-200 text-xs px-2 py-0.5 bg-rose-950 rounded border border-rose-700">HIGH-PRIORITY DEMO ALERT</span>
+  <div id="emergency-alert-banner" class="bg-rose-900 text-white px-4 py-1.5 text-xs flex items-center justify-between gap-3 border-b border-rose-950 transition-all">
+    <div class="flex items-center gap-2 overflow-hidden">
+      <span class="warning-pulse-beacon flex h-2 w-2 rounded-full bg-rose-400 shrink-0"></span>
+      <span class="font-bold uppercase tracking-wider text-rose-200 text-[10px] px-1.5 py-0.5 bg-rose-950 rounded border border-rose-700 shrink-0">ALERT</span>
       <span id="ticker-alert-text" class="truncate font-medium text-rose-100">Loading active road corridor hazards...</span>
     </div>
-    <button onclick="switchTab('warning-centre')" class="text-xs bg-white/10 hover:bg-white/20 text-white px-2.5 py-1 rounded font-medium whitespace-nowrap transition flex items-center gap-1 border border-white/20">
-      <span>View Warning Centre</span>
-      <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+    <button type="button" onclick="switchTab('warning-centre')" class="text-[11px] bg-white/10 hover:bg-white/20 text-white px-2.5 py-1 rounded font-medium whitespace-nowrap transition flex items-center gap-1 border border-white/20 shrink-0">
+      <span>View Alerts</span>
+      <i data-lucide="arrow-right" class="w-3 h-3"></i>
     </button>
   </div>
 
   <!-- Main Government Header -->
   <header class="bg-gov-navy text-white border-b border-slate-700 shadow-md">
-    <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6 lg:px-8 flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div class="max-w-7xl mx-auto px-4 py-2.5 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <!-- Branding & Emblems -->
-      <div class="flex items-center gap-3.5">
-        <div class="w-12 h-12 bg-white/10 rounded-lg flex items-center justify-center border border-white/20 shadow-inner">
-          <i data-lucide="shield-alert" class="w-7 h-7 text-amber-400"></i>
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-white/10 rounded-lg flex items-center justify-center border border-white/20 shadow-inner shrink-0">
+          <i data-lucide="shield-alert" class="w-6 h-6 text-amber-400"></i>
         </div>
         <div>
-          <div class="flex items-center gap-2">
-            <span class="text-[11px] font-semibold text-slate-300 tracking-wider uppercase">Government of Jammu & Kashmir</span>
-            <span class="text-[10px] bg-blue-900/60 text-blue-300 px-1.5 py-0.2 rounded border border-blue-700/50">PWD (R&B) &bull; JKDMA</span>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[10px] font-semibold text-slate-300 tracking-wider uppercase">Government of Jammu &amp; Kashmir</span>
+            <span class="text-[10px] bg-blue-900/60 text-blue-300 px-1.5 py-0.2 rounded border border-blue-700/50">PWD (R&amp;B) &bull; JKDMA</span>
           </div>
-          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
+          <h1 class="text-lg font-extrabold tracking-tight text-white flex items-center gap-2 flex-wrap">
             CivicPulse J&amp;K
-            <span class="text-xs font-normal bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full">Intelligent Road Risk &amp; Early Warning</span>
+            <span class="text-[11px] font-normal bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full">Road Risk &amp; Citizen Portal</span>
           </h1>
-          <p class="text-xs text-slate-400 hidden sm:block">AI-Assisted Pothole Prediction &bull; Mountain Landslide Risk Monitoring &bull; Unified GIS Dashboard</p>
         </div>
       </div>
 
-      <!-- Quick Action Buttons & Helplines -->
-      <div class="flex items-center gap-2.5 self-end md:self-center">
-        <button onclick="openReportModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition">
+      <!-- Quick Action Buttons -->
+      <div class="flex items-center gap-2 self-end sm:self-center">
+        <button type="button" onclick="openReportModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition">
           <i data-lucide="plus-circle" class="w-4 h-4"></i>
           <span>Report Road Damage</span>
         </button>
-        <button onclick="switchTab('model-arch')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg border border-slate-600 flex items-center gap-1.5 transition">
-          <i data-lucide="cpu" class="w-4 h-4 text-amber-400"></i>
-          <span>Model Architecture</span>
+        <button type="button" onclick="goToTicketTracker()" class="bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium px-3 py-2 rounded-lg border border-slate-600 flex items-center gap-1.5 transition">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span>Track My Ticket</span>
         </button>
       </div>
     </div>
 
     <!-- Navigation Tabs -->
-    <nav class="bg-slate-900 border-t border-slate-800">
+    <nav class="bg-slate-900 border-t border-slate-800" aria-label="Main Portal Sections">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex space-x-1 overflow-x-auto scrollbar-none py-1.5">
-          <button id="nav-unified-map" onclick="switchTab('unified-map')" class="nav-tab-btn active px-3.5 py-2 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-2 transition text-white bg-blue-600 shadow-sm">
+          <button type="button" id="nav-unified-map" onclick="switchTab('unified-map')" class="nav-tab-btn active px-3.5 py-2 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-2 transition text-white bg-blue-600 shadow-sm whitespace-nowrap">
             <i data-lucide="map" class="w-4 h-4"></i>
-            <span>Unified Risk Map</span>
+            <span>Road Risk Map</span>
           </button>
-          <button id="nav-pothole-prediction" onclick="switchTab('pothole-prediction')" class="nav-tab-btn px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-slate-800">
+          <button type="button" id="nav-pothole-prediction" onclick="switchTab('pothole-prediction')" class="nav-tab-btn px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-slate-800 whitespace-nowrap">
             <i data-lucide="activity" class="w-4 h-4 text-amber-400"></i>
             <span>Pothole Prediction</span>
-            <span class="bg-amber-400/20 text-amber-300 text-[10px] font-bold px-1.5 py-0.2 rounded-full">AI Demo</span>
           </button>
-          <button id="nav-landslide-risk" onclick="switchTab('landslide-risk')" class="nav-tab-btn px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-slate-800">
+          <button type="button" id="nav-landslide-risk" onclick="switchTab('landslide-risk')" class="nav-tab-btn px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-slate-800 whitespace-nowrap">
             <i data-lucide="mountain" class="w-4 h-4 text-rose-400"></i>
             <span>Landslide &amp; Mountain Roads</span>
           </button>
-          <button id="nav-warning-centre" onclick="switchTab('warning-centre')" class="nav-tab-btn px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-slate-800">
+          <button type="button" id="nav-warning-centre" onclick="switchTab('warning-centre')" class="nav-tab-btn px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-slate-800 whitespace-nowrap">
             <i data-lucide="bell" class="w-4 h-4 text-yellow-400"></i>
             <span>Early Warning Centre</span>
             <span id="nav-alert-badge" class="bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">4</span>
           </button>
-          <button id="nav-citizen-portal" onclick="switchTab('citizen-portal')" class="nav-tab-btn px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-slate-800">
+          <button type="button" id="nav-citizen-portal" onclick="switchTab('citizen-portal')" class="nav-tab-btn px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-slate-800 whitespace-nowrap">
             <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i>
-            <span>Citizen Portal &amp; Grievances</span>
+            <span>Citizen Portal</span>
           </button>
-          <button id="nav-model-arch" onclick="switchTab('model-arch')" class="nav-tab-btn px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-slate-800">
+          <button type="button" id="nav-model-arch" onclick="switchTab('model-arch')" class="nav-tab-btn px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-slate-800 whitespace-nowrap">
             <i data-lucide="code" class="w-4 h-4 text-indigo-400"></i>
-            <span>Data &amp; Model Architecture</span>
+            <span>How It Works</span>
           </button>
         </div>
       </div>
@@ -165,88 +167,115 @@
         </div>
       </div>
 
-      <!-- Unified Interactive Filter Toolbar -->
-      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-4">
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
-          <!-- District Filter -->
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">District</label>
-            <select id="map-filter-district" onchange="applyMapFilters()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-lg p-2 focus:ring-2 focus:ring-blue-500">
-              <option value="all">All Districts (J&amp;K)</option>
-              <option value="Ramban">Ramban (NH-44 Sector)</option>
-              <option value="Srinagar">Srinagar (City &amp; Bypass)</option>
-              <option value="Jammu">Jammu (Plains &amp; NH-144A)</option>
-              <option value="Poonch">Poonch (Mughal Road)</option>
-              <option value="Doda">Doda (NH-244 Chenab)</option>
-              <option value="Baramulla">Baramulla (NH-1 corridor)</option>
-              <option value="Ganderbal">Ganderbal (Zojila route)</option>
-              <option value="Udhampur">Udhampur (Siwalik stretch)</option>
-              <option value="Anantnag">Anantnag (Lidder valley)</option>
-            </select>
-          </div>
+      <!-- Unified Interactive Search & Filter Toolbar -->
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-4 space-y-3">
+        <!-- Easy Search + 1-Click Preset Chips -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <search class="flex-1 max-w-md relative">
+            <label for="map-search-input" class="sr-only">Search road corridor or district</label>
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input type="search" id="map-search-input" oninput="applyMapFilters()" placeholder="Search road, highway, or district (e.g. NH-44, Ramban, Srinagar)..." class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs sm:text-sm rounded-lg pl-9 pr-3 py-2 focus:ring-2 focus:ring-blue-500">
+          </search>
 
-          <!-- Road Segment Filter -->
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Road Segment</label>
-            <select id="map-filter-segment" onchange="applyMapFilters()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-lg p-2 focus:ring-2 focus:ring-blue-500">
-              <option value="all">All Corridors (10 Monitored)</option>
-              <option value="SEG-JK-001">NH-44: Panthyal - Khooni Nallah</option>
-              <option value="SEG-JK-002">NH-44: Cafeteria Morh - Mehar</option>
-              <option value="SEG-JK-003">Mughal Road: Peer Ki Gali</option>
-              <option value="SEG-JK-004">Srinagar Bypass: Pantha Chowk</option>
-              <option value="SEG-JK-005">NH-244: Batote - Assar</option>
-              <option value="SEG-JK-006">Jammu-Akhnoor NH-144A</option>
-              <option value="SEG-JK-007">NH-1: Pattan Stretch</option>
-              <option value="SEG-JK-008">NH-44: Udhampur - Samroli</option>
-              <option value="SEG-JK-009">KP Road: Khanabal - Mattan</option>
-              <option value="SEG-JK-010">NH-1: Gagangeer - Sonamarg</option>
-            </select>
-          </div>
-
-          <!-- Issue Type Filter -->
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Issue / Layer Type</label>
-            <select id="map-filter-type" onchange="applyMapFilters()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-lg p-2 focus:ring-2 focus:ring-blue-500">
-              <option value="all">All Layers (Pothole + Landslide + Reports)</option>
-              <option value="pothole">Pothole Risk Segments Only</option>
-              <option value="landslide">Landslide Vulnerable Slopes Only</option>
-              <option value="citizen">Citizen Reported Incidents Only</option>
-              <option value="recurrence">Chronic Recurrence Hotspots Only</option>
-            </select>
-          </div>
-
-          <!-- Risk Category Filter -->
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Risk Category</label>
-            <select id="map-filter-risk" onchange="applyMapFilters()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-lg p-2 focus:ring-2 focus:ring-blue-500">
-              <option value="all">All Risk Levels</option>
-              <option value="High">High Risk Only (Critical)</option>
-              <option value="Moderate">Moderate Risk Only</option>
-              <option value="Low">Low Risk Only</option>
-            </select>
-          </div>
-
-          <!-- Alert Status Filter -->
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Alert / Incident Status</label>
-            <select id="map-filter-status" onchange="applyMapFilters()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-lg p-2 focus:ring-2 focus:ring-blue-500">
-              <option value="all">All Statuses</option>
-              <option value="Active">Active Alerts / Issues</option>
-              <option value="Under Review">Under Review</option>
-              <option value="Resolved">Resolved Cases</option>
-            </select>
+          <!-- 1-Click Quick Filter Chips -->
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <button type="button" onclick="applyMapPreset('all', this)" class="map-preset-chip px-3 py-1.5 rounded-full font-semibold bg-blue-600 text-white transition">All Roads</button>
+            <button type="button" onclick="applyMapPreset('high', this)" class="map-preset-chip px-3 py-1.5 rounded-full font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition">High Risk Only</button>
+            <button type="button" onclick="applyMapPreset('recurrence', this)" class="map-preset-chip px-3 py-1.5 rounded-full font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition">Repeat Potholes</button>
+            <button type="button" onclick="applyMapPreset('landslide', this)" class="map-preset-chip px-3 py-1.5 rounded-full font-semibold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">Landslide Slopes</button>
+            <button type="button" onclick="applyMapPreset('citizen', this)" class="map-preset-chip px-3 py-1.5 rounded-full font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">Citizen Reports</button>
           </div>
         </div>
 
-        <!-- Filter Count & Quick Reset -->
-        <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-          <div id="filter-results-counter">
-            Showing <strong class="text-slate-800">10 road segments</strong> and <strong class="text-slate-800">9 incident markers</strong> across J&amp;K.
+        <!-- Collapsible Detailed Dropdown Filters -->
+        <details class="group pt-1 border-t border-slate-100">
+          <summary class="cursor-pointer text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center justify-between select-none py-1">
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-500"></i>
+              <span>More Filters (District, Corridor, Risk Level, Status)</span>
+            </span>
+            <span id="filter-results-counter" class="font-normal text-slate-500">
+              Showing <strong class="text-slate-800">10 road corridors</strong> and <strong class="text-slate-800">9 incidents</strong>
+            </span>
+          </summary>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 pt-3">
+            <!-- District Filter -->
+            <div>
+              <label for="map-filter-district" class="block text-xs font-semibold text-slate-600 mb-1">District</label>
+              <select id="map-filter-district" onchange="applyMapFilters(true)" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-lg p-2 focus:ring-2 focus:ring-blue-500">
+                <option value="all">All Districts (J&amp;K)</option>
+                <option value="Ramban">Ramban (NH-44 Sector)</option>
+                <option value="Srinagar">Srinagar (City &amp; Bypass)</option>
+                <option value="Jammu">Jammu (Plains &amp; NH-144A)</option>
+                <option value="Poonch">Poonch (Mughal Road)</option>
+                <option value="Doda">Doda (NH-244 Chenab)</option>
+                <option value="Baramulla">Baramulla (NH-1 corridor)</option>
+                <option value="Ganderbal">Ganderbal (Zojila route)</option>
+                <option value="Udhampur">Udhampur (Siwalik stretch)</option>
+                <option value="Anantnag">Anantnag (Lidder valley)</option>
+              </select>
+            </div>
+
+            <!-- Road Segment Filter -->
+            <div>
+              <label for="map-filter-segment" class="block text-xs font-semibold text-slate-600 mb-1">Road Segment</label>
+              <select id="map-filter-segment" onchange="applyMapFilters(true)" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-lg p-2 focus:ring-2 focus:ring-blue-500">
+                <option value="all">All Corridors (10 Monitored)</option>
+                <option value="SEG-JK-001">NH-44: Panthyal - Khooni Nallah</option>
+                <option value="SEG-JK-002">NH-44: Cafeteria Morh - Mehar</option>
+                <option value="SEG-JK-003">Mughal Road: Peer Ki Gali</option>
+                <option value="SEG-JK-004">Srinagar Bypass: Pantha Chowk</option>
+                <option value="SEG-JK-005">NH-244: Batote - Assar</option>
+                <option value="SEG-JK-006">Jammu-Akhnoor NH-144A</option>
+                <option value="SEG-JK-007">NH-1: Pattan Stretch</option>
+                <option value="SEG-JK-008">NH-44: Udhampur - Samroli</option>
+                <option value="SEG-JK-009">KP Road: Khanabal - Mattan</option>
+                <option value="SEG-JK-010">NH-1: Gagangeer - Sonamarg</option>
+              </select>
+            </div>
+
+            <!-- Issue Type Filter -->
+            <div>
+              <label for="map-filter-type" class="block text-xs font-semibold text-slate-600 mb-1">Issue / Layer Type</label>
+              <select id="map-filter-type" onchange="applyMapFilters()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-lg p-2 focus:ring-2 focus:ring-blue-500">
+                <option value="all">All Layers</option>
+                <option value="pothole">Pothole Risk Segments Only</option>
+                <option value="landslide">Landslide Vulnerable Slopes Only</option>
+                <option value="citizen">Citizen Reported Incidents Only</option>
+                <option value="recurrence">Chronic Recurrence Hotspots Only</option>
+              </select>
+            </div>
+
+            <!-- Risk Category Filter -->
+            <div>
+              <label for="map-filter-risk" class="block text-xs font-semibold text-slate-600 mb-1">Risk Category</label>
+              <select id="map-filter-risk" onchange="applyMapFilters()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-lg p-2 focus:ring-2 focus:ring-blue-500">
+                <option value="all">All Risk Levels</option>
+                <option value="High">High Risk Only (Critical)</option>
+                <option value="Moderate">Moderate Risk Only</option>
+                <option value="Low">Low Risk Only</option>
+              </select>
+            </div>
+
+            <!-- Alert Status Filter -->
+            <div>
+              <label for="map-filter-status" class="block text-xs font-semibold text-slate-600 mb-1">Incident Status</label>
+              <select id="map-filter-status" onchange="applyMapFilters()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded-lg p-2 focus:ring-2 focus:ring-blue-500">
+                <option value="all">All Statuses</option>
+                <option value="Active">Active Alerts / Issues</option>
+                <option value="Under Review">Under Review</option>
+                <option value="Resolved">Resolved Cases</option>
+              </select>
+            </div>
           </div>
-          <button onclick="resetMapFilters()" class="text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1">
-            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset All Filters
-          </button>
-        </div>
+
+          <div class="mt-3 flex justify-end">
+            <button type="button" onclick="resetMapFilters()" class="text-xs text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset All Filters
+            </button>
+          </div>
+        </details>
       </div>
 
       <!-- Map & Sidebar Inspection Split View -->
@@ -284,12 +313,21 @@
         <!-- Location Quick Inspection Panel -->
         <div class="lg:col-span-1">
           <div id="unified-quick-panel" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm sticky top-4">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-200 mb-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-200 mb-3">
               <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
                 <i data-lucide="crosshair" class="w-4 h-4 text-blue-600"></i>
-                <span>Corridor Inspection Details</span>
+                <span>Corridor Inspection</span>
               </h3>
               <span id="panel-district-badge" class="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold">Select a Corridor</span>
+            </div>
+
+            <!-- Easy Corridor Stepper & Quick Jump -->
+            <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+              <button type="button" onclick="stepSelectedSegment(-1)" class="px-2.5 py-1 text-xs font-semibold rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100 transition">&larr; Prev</button>
+              <select id="panel-quick-jump" aria-label="Jump to road corridor" onchange="selectSegmentForQuickPanel(this.value, true)" class="flex-1 min-w-0 bg-slate-50 border border-slate-200 text-slate-700 text-xs rounded-md px-2 py-1 font-medium">
+                <!-- Populated via JS -->
+              </select>
+              <button type="button" onclick="stepSelectedSegment(1)" class="px-2.5 py-1 text-xs font-semibold rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100 transition">Next &rarr;</button>
             </div>
 
             <!-- Placeholder state -->
@@ -374,11 +412,17 @@
                 </p>
               </div>
 
-              <!-- Button to open Full Geotechnical Modal -->
-              <button onclick="openFullInspectionModal(currentSelectedSegmentId)" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs py-2.5 rounded-lg transition flex items-center justify-center gap-1.5 shadow-sm">
-                <i data-lucide="file-text" class="w-4 h-4 text-amber-400"></i>
-                <span>Open Full Geotechnical &amp; Repair Audit</span>
-              </button>
+              <!-- Action Buttons for Selected Corridor -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button type="button" onclick="openFullInspectionModal(currentSelectedSegmentId)" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs py-2.5 px-3 rounded-lg transition flex items-center justify-center gap-1.5 shadow-sm">
+                  <i data-lucide="file-text" class="w-4 h-4 text-amber-400"></i>
+                  <span>Full Audit</span>
+                </button>
+                <button type="button" onclick="openReportModal(currentSelectedSegmentId)" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs py-2.5 px-3 rounded-lg transition flex items-center justify-center gap-1.5 shadow-sm">
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                  <span>Report Here</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -806,33 +850,58 @@
       </div>
 
       <!-- Grievance Tracker Search Bar -->
-      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm mb-6">
-        <h3 class="font-bold text-slate-900 text-sm mb-2 flex items-center gap-2">
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm mb-6 space-y-3">
+        <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
           <i data-lucide="search" class="w-4 h-4 text-blue-600"></i>
           <span>Track Grievance / Ticket by Reference ID</span>
         </h3>
-        <div class="flex flex-col sm:flex-row gap-2.5 max-w-xl">
-          <input type="text" id="ticket-search-input" placeholder="e.g. JK-PWD-2026-1042" value="JK-PWD-2026-1042" class="flex-1 bg-slate-50 border border-slate-300 text-xs sm:text-sm rounded-lg px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-          <button onclick="searchTicket()" class="bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-lg transition flex items-center justify-center gap-1.5">
-            <i data-lucide="search" class="w-3.5 h-3.5"></i>
-            <span>Track Status</span>
-          </button>
+        <search>
+          <form onsubmit="event.preventDefault(); searchTicket();" class="flex flex-col sm:flex-row gap-2.5 max-w-xl">
+            <label for="ticket-search-input" class="sr-only">Ticket Reference ID</label>
+            <input type="search" id="ticket-search-input" name="ticket_id" placeholder="e.g. JK-PWD-2026-1042" value="JK-PWD-2026-1042" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" class="flex-1 bg-slate-50 border border-slate-300 text-xs sm:text-sm rounded-lg px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-lg transition flex items-center justify-center gap-1.5">
+              <i data-lucide="search" class="w-3.5 h-3.5"></i>
+              <span>Track Status</span>
+            </button>
+          </form>
+        </search>
+
+        <!-- Quick Sample & Recent Tickets -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-slate-500 font-medium">Quick lookup:</span>
+          <button type="button" onclick="viewTicketDirect('JK-PWD-2026-1042')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono text-[11px] transition">JK-PWD-2026-1042</button>
+          <button type="button" onclick="viewTicketDirect('JK-PWD-2026-1043')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono text-[11px] transition">JK-PWD-2026-1043</button>
+          <button type="button" onclick="viewTicketDirect('JK-PWD-2026-1050')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono text-[11px] transition">JK-PWD-2026-1050</button>
+          <span id="recent-tickets-strip" class="flex flex-wrap items-center gap-1.5"></span>
         </div>
 
         <!-- Ticket Result Card -->
-        <div id="ticket-result-card" class="mt-4 p-4 bg-slate-50 border border-slate-200 rounded-lg hidden">
+        <div id="ticket-result-card" class="mt-4 p-4 bg-slate-50 border border-slate-200 rounded-lg hidden" aria-live="polite">
           <!-- Rendered by JS -->
         </div>
       </div>
 
       <!-- Recent Citizen Reports Feed -->
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-          <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
-            <i data-lucide="list-filter" class="w-4 h-4 text-slate-600"></i>
-            <span>Recent Verified Citizen &amp; Highway Patrol Incident Reports</span>
-          </h3>
-          <span class="text-xs text-slate-500">Shared with AI Risk Engine</span>
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+              <i data-lucide="list-filter" class="w-4 h-4 text-slate-600"></i>
+              <span>Recent Citizen &amp; Highway Patrol Reports</span>
+            </h3>
+            <span class="text-xs text-slate-500">Shared directly with the Risk Engine &amp; Map</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="citizen-feed-search" class="sr-only">Filter citizen reports</label>
+            <input type="search" id="citizen-feed-search" oninput="renderCitizenFeed()" placeholder="Filter by road, district, or ID..." class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 w-48 sm:w-56">
+            <label for="citizen-feed-status" class="sr-only">Filter by status</label>
+            <select id="citizen-feed-status" onchange="renderCitizenFeed()" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="all">All Statuses</option>
+              <option value="Active">Active</option>
+              <option value="Under Review">Under Review</option>
+              <option value="Resolved">Resolved</option>
+            </select>
+          </div>
         </div>
 
         <div id="citizen-reports-feed" class="divide-y divide-slate-100">
@@ -930,33 +999,44 @@
   <!-- ========================================== -->
   <!-- MODAL 1: REPORT ROAD DAMAGE (CITIZEN)      -->
   <!-- ========================================== -->
-  <div id="modal-report-damage" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-6 shadow-2xl relative my-8">
+  <dialog id="modal-report-damage" closedby="any" aria-labelledby="report-modal-title" class="civic-dialog w-full max-w-lg p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 w-full p-6 shadow-2xl relative max-h-[90dvh] overflow-y-auto">
       <div class="flex items-center justify-between pb-3 border-b border-slate-200 mb-4">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2.5">
           <div class="p-2 bg-emerald-100 text-emerald-700 rounded-lg">
             <i data-lucide="plus-circle" class="w-5 h-5"></i>
           </div>
           <div>
-            <h3 class="font-bold text-slate-900 text-base">Report Road Damage or Hazard</h3>
-            <p class="text-xs text-slate-500">Submits directly to PWD R&amp;B and CivicPulse Risk Engine</p>
+            <h1 id="report-modal-title" class="font-bold text-slate-900 text-base">Report Road Damage or Hazard</h1>
+            <p class="text-xs text-slate-500">Takes under 15 seconds &mdash; updates map &amp; ticket tracker immediately</p>
           </div>
         </div>
-        <button onclick="closeReportModal()" class="text-slate-400 hover:text-slate-600">
+        <button type="button" onclick="closeReportModal()" aria-label="Close report dialog" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
-      <form id="form-report-damage" onsubmit="handleReportSubmit(event)" class="space-y-3.5 text-xs">
+      <!-- 1-Click Issue Presets -->
+      <div class="mb-4">
+        <span class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Quick Fill (Tap an issue type):</span>
+        <div class="flex flex-wrap gap-1.5 text-xs">
+          <button type="button" onclick="applyReportPreset('pothole')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-medium transition">🕳️ Deep Pothole</button>
+          <button type="button" onclick="applyReportPreset('landslide')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 font-medium transition">⛰️ Landslide / Rocks</button>
+          <button type="button" onclick="applyReportPreset('subsidence')" class="px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 font-medium transition">📉 Road Sinking</button>
+          <button type="button" onclick="applyReportPreset('drain')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 font-medium transition">🌊 Blocked Drain</button>
+        </div>
+      </div>
+
+      <form id="form-report-damage" aria-labelledby="report-modal-title" onsubmit="handleReportSubmit(event)" class="space-y-3.5 text-xs">
         <div>
-          <label class="block font-semibold text-slate-700 mb-1">Issue / Hazard Title *</label>
-          <input type="text" id="report-title" required placeholder="e.g. Deep pothole crater near market crossing" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
+          <label for="report-title" class="block font-semibold text-slate-700 mb-1">What is the issue? <span class="text-rose-600" aria-hidden="true">*</span></label>
+          <input type="text" id="report-title" name="title" required autofocus placeholder="e.g. Deep pothole crater near market crossing" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500">
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">District *</label>
-            <select id="report-district" onchange="updateReportRoadOptions()" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
+            <label for="report-district" class="block font-semibold text-slate-700 mb-1">District <span class="text-rose-600" aria-hidden="true">*</span></label>
+            <select id="report-district" name="district" onchange="updateReportRoadOptions()" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
               <option value="Ramban">Ramban</option>
               <option value="Srinagar">Srinagar</option>
               <option value="Jammu">Jammu</option>
@@ -969,8 +1049,8 @@
             </select>
           </div>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">Hazard Type *</label>
-            <select id="report-type" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
+            <label for="report-type" class="block font-semibold text-slate-700 mb-1">Hazard Type <span class="text-rose-600" aria-hidden="true">*</span></label>
+            <select id="report-type" name="type" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
               <option value="Pothole / Road Damage">Pothole / Surface Breakout</option>
               <option value="Landslide / Rockfall">Landslide / Shooting Stones</option>
               <option value="Road Subsidence">Road Sinking / Subsidence</option>
@@ -980,41 +1060,48 @@
         </div>
 
         <div>
-          <label class="block font-semibold text-slate-700 mb-1">Affected Road Corridor / Highway *</label>
-          <select id="report-road-segment" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
+          <div class="flex items-center justify-between mb-1">
+            <label for="report-road-segment" class="font-semibold text-slate-700">Road Corridor / Highway <span class="text-rose-600" aria-hidden="true">*</span></label>
+            <button type="button" onclick="useMyLocationForReport()" class="text-[11px] text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1">
+              <i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i>
+              <span>Use My GPS Location</span>
+            </button>
+          </div>
+          <select id="report-road-segment" name="road_segment" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
             <!-- Dynamically populated based on District -->
           </select>
+          <p id="report-gps-status" class="text-[11px] text-slate-500 mt-1 hidden" aria-live="polite"></p>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">Chainage / Landmark</label>
-            <input type="text" id="report-chainage" placeholder="e.g. Near KM 149.2 or Near Hospital" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
+            <label for="report-chainage" class="block font-semibold text-slate-700 mb-1">Landmark / KM <span class="text-slate-400 font-normal">(Optional)</span></label>
+            <input type="text" id="report-chainage" name="chainage" placeholder="e.g. Near KM 149 or Hospital" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
           </div>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">Observed Severity *</label>
-            <select id="report-severity" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
-              <option value="High">High (Impacting traffic / Hazard)</option>
-              <option value="Moderate">Moderate (Distress / Slow speed)</option>
-              <option value="Low">Low (Initial surface wear)</option>
+            <label for="report-severity" class="block font-semibold text-slate-700 mb-1">Severity <span class="text-rose-600" aria-hidden="true">*</span></label>
+            <select id="report-severity" name="severity" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
+              <option value="High">High (Dangerous / Blocking)</option>
+              <option value="Moderate" selected>Moderate (Slows traffic)</option>
+              <option value="Low">Low (Minor surface wear)</option>
             </select>
           </div>
         </div>
 
         <div>
-          <label class="block font-semibold text-slate-700 mb-1">Your Full Name &amp; Role</label>
-          <input type="text" id="report-citizen" required placeholder="e.g. Tariq Ahmad (Commuter / Driver)" value="Citizen Contributor" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
+          <label for="report-desc" class="block font-semibold text-slate-700 mb-1">Short Description <span class="text-rose-600" aria-hidden="true">*</span></label>
+          <textarea id="report-desc" name="description" rows="2" required placeholder="Briefly describe size, waterlogging, or traffic risk..." class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500"></textarea>
         </div>
 
         <div>
-          <label class="block font-semibold text-slate-700 mb-1">Detailed Description *</label>
-          <textarea id="report-desc" rows="2" required placeholder="Describe width, depth, water ponding, or immediate traffic risk..." class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500"></textarea>
+          <label for="report-citizen" class="block font-semibold text-slate-700 mb-1">Your Name <span class="text-slate-400 font-normal">(Optional)</span></label>
+          <input type="text" id="report-citizen" name="citizen_name" autocomplete="name" placeholder="e.g. Tariq Ahmad (or leave blank for Anonymous)" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
         </div>
 
-        <div class="flex items-center gap-2 p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-600">
-          <input type="checkbox" id="report-repeat" class="rounded text-blue-600">
-          <label for="report-repeat" class="cursor-pointer">
-            This road was previously repaired and has broken open again (Repeat Damage).
+        <div class="flex items-center gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-700">
+          <input type="checkbox" id="report-repeat" name="is_repeat" class="rounded text-blue-600 w-4 h-4">
+          <label for="report-repeat" class="cursor-pointer select-none">
+            This road was repaired before and broke open again (Repeat Damage).
           </label>
         </div>
 
@@ -1022,28 +1109,28 @@
           <button type="button" onclick="closeReportModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold">Cancel</button>
           <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 shadow-sm">
             <i data-lucide="send" class="w-3.5 h-3.5"></i>
-            <span>Submit Verified Report</span>
+            <span>Submit Report</span>
           </button>
         </div>
       </form>
     </div>
-  </div>
+  </dialog>
 
   <!-- ========================================== -->
   <!-- MODAL 2: FULL GEOTECHNICAL & REPAIR AUDIT  -->
   <!-- ========================================== -->
-  <div id="modal-full-inspection" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl border border-slate-200 max-w-3xl w-full p-6 shadow-2xl relative my-8 max-h-[90vh] flex flex-col">
+  <dialog id="modal-full-inspection" closedby="any" aria-labelledby="modal-audit-title" class="civic-dialog w-full max-w-3xl p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 w-full p-6 shadow-2xl relative max-h-[90dvh] flex flex-col">
       <!-- Modal Header -->
       <div class="flex items-center justify-between pb-3 border-b border-slate-200">
         <div>
-          <div class="flex items-center gap-2">
-            <h3 id="modal-audit-title" class="font-bold text-slate-900 text-lg">NH-44: Panthyal to Khooni Nallah</h3>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="modal-audit-title" class="font-bold text-slate-900 text-lg">NH-44: Panthyal to Khooni Nallah</h1>
             <span id="modal-audit-badge" class="badge-risk-high text-xs px-2 py-0.5 rounded font-bold">HIGH RISK</span>
           </div>
           <p id="modal-audit-sub" class="text-xs text-slate-500 mt-0.5">District: Ramban &bull; Chainage: KM 148.5 - KM 154.2</p>
         </div>
-        <button onclick="closeFullInspectionModal()" class="text-slate-400 hover:text-slate-600">
+        <button type="button" onclick="closeFullInspectionModal()" aria-label="Close audit dialog" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
           <i data-lucide="x" class="w-6 h-6"></i>
         </button>
       </div>
@@ -1135,15 +1222,15 @@
       <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <span class="text-[11px] text-slate-400">Model: Transparent Rule-based Demo Assessment &bull; Not official forecast</span>
         <div class="flex items-center gap-2">
-          <button onclick="closeFullInspectionModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold text-xs">Close</button>
-          <button onclick="dispatchInspectionFromModal()" class="px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm">
+          <button type="button" onclick="closeFullInspectionModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold text-xs">Close</button>
+          <button type="button" onclick="dispatchInspectionFromModal()" class="px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm">
             <i data-lucide="send" class="w-3.5 h-3.5"></i>
             <span>Request Geotechnical Field Inspection</span>
           </button>
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Government Footer -->
   <footer class="bg-gov-navy text-slate-400 border-t border-slate-800 py-6 text-xs mt-auto">

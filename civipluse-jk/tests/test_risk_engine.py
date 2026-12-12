@@ -2,9 +2,11 @@
 Unit & Integration Tests for CivicPulse J&K Risk Engine & ML Pipeline
 """
 
+import sys
+sys.dont_write_bytecode = True
+
 import unittest
 from datetime import datetime
-import sys
 import os
 
 # Add parent directory to path
