@@ -6,6 +6,8 @@
 - **Python 3.8+** (Uses Python Standard Library; **no external pip packages needed to run!**)
 - Any modern web browser (Edge, Chrome, Firefox, Safari)
 
+The citizen report form includes optional local-only photo triage, with live camera capture where browser permissions and secure context allow. It uses simple image brightness/texture signals, not a trained road-damage model; its score is illustrative, and reports must be reviewed by the citizen. Photos are not uploaded or stored.
+
 ### Run the Server (1-Click or CLI, No Cache Files)
 On Windows, double-click `start_portal.bat` to launch the server and open your browser automatically, or run from the project folder:
 ```powershell
