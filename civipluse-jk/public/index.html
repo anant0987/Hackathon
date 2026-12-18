@@ -42,8 +42,7 @@
   <!-- Prototype notice and weather scenario control. -->
   <div class="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-1.5 text-xs font-medium flex flex-wrap items-center justify-between gap-2">
     <div class="flex items-center gap-2 flex-wrap">
-      <span class="bg-amber-700 text-white font-bold text-[10px] px-2 py-0.5 rounded tracking-wider uppercase">DEMO PROTOTYPE</span>
-      <span class="text-amber-900">Simulated road risk demo &mdash; not an official evacuation order.</span>
+      
       <details class="inline-block">
         <summary class="cursor-pointer text-amber-800 underline hover:text-amber-950 font-semibold">Details</summary>
         <span class="block sm:inline sm:ml-1 text-[11px] text-amber-800">All predictive scores and soil moisture telemetry use transparent heuristic rules and simulated datasets. Check J&amp;K Traffic Police (Ramban TCU: 9419993745) for live travel clearance.</span>
@@ -147,7 +146,6 @@
         <div>
           <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide block">Monitored Corridors</span>
           <span id="kpi-corridors-total" class="text-2xl font-extrabold text-slate-900 tabular-nums">10</span>
-          <span class="text-[11px] text-slate-500 block">NH-44, NH-244, NH-1, Mughal Rd</span>
         </div>
         <span class="p-2.5 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 shrink-0">
           <i data-lucide="route" class="w-5 h-5"></i>
@@ -158,7 +156,6 @@
         <div>
           <span class="text-[11px] font-semibold text-rose-700 uppercase tracking-wide block">High-Risk Corridors</span>
           <span id="kpi-high-corridors" class="text-2xl font-extrabold text-rose-600 tabular-nums">5</span>
-          <span class="text-[11px] text-slate-500 block">Tap to highlight critical zones</span>
         </div>
         <span class="p-2.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 shrink-0">
           <i data-lucide="alert-octagon" class="w-5 h-5"></i>
@@ -169,7 +166,6 @@
         <div>
           <span class="text-[11px] font-semibold text-amber-700 uppercase tracking-wide block">Repeat Hotspots</span>
           <span id="kpi-hotspots" class="text-2xl font-extrabold text-amber-600 tabular-nums">5</span>
-          <span class="text-[11px] text-slate-500 block">Chronic pothole recurrences</span>
         </div>
         <span class="p-2.5 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 shrink-0">
           <i data-lucide="repeat" class="w-5 h-5"></i>
@@ -180,7 +176,6 @@
         <div>
           <span class="text-[11px] font-semibold text-emerald-700 uppercase tracking-wide block">Active Alerts &amp; Reports</span>
           <span id="kpi-active-issues" class="text-2xl font-extrabold text-slate-900 tabular-nums">8</span>
-          <span class="text-[11px] text-slate-500 block">Open warnings &amp; citizen tickets</span>
         </div>
         <span class="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 shrink-0">
           <i data-lucide="bell-ring" class="w-5 h-5"></i>
@@ -197,7 +192,6 @@
             <h2 class="text-xl font-bold text-slate-900">Unified Road Infrastructure &amp; Geohazard Map</h2>
             <span class="badge-demo-pill">Simulated GIS Telemetry</span>
           </div>
-          <p class="text-sm text-slate-600">Cross-correlate pothole degradation, landslide hazard corridors, and citizen incident reports across Jammu &amp; Kashmir.</p>
         </div>
         <div class="flex items-center gap-2 text-xs">
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-rose-50 border border-rose-200 text-rose-700 rounded-md font-semibold">
@@ -382,10 +376,6 @@
               </details>
             </div>
           </div>
-          <p class="text-xs text-slate-500 mt-2 flex items-center gap-1">
-            <i data-lucide="info" class="w-3.5 h-3.5 text-blue-500 shrink-0"></i>
-            <span>Switch between <strong>Street</strong>, <strong>Terrain</strong> (mountain slopes), and <strong>Satellite</strong> views. Click any road corridor, or click anywhere on the map to inspect coordinates &amp; report damage there.</span>
-          </p>
         </div>
 
         <!-- Location Quick Inspection Panel -->
@@ -412,7 +402,7 @@
             <div id="quick-panel-empty" class="text-center py-10 px-4 text-slate-400">
               <i data-lucide="map-pin" class="w-10 h-10 mx-auto mb-2 text-slate-300"></i>
               <p class="text-sm font-medium text-slate-600">No Road Corridor Selected</p>
-              <p class="text-xs mt-1 text-slate-400">Click on any colored highway segment on the map or pick one from the list below to inspect geotechnical risks.</p>
+              <p class="text-xs mt-1 text-slate-400">Select a corridor to inspect its risks.</p>
             </div>
 
             <!-- Selected Segment Information -->
@@ -522,7 +512,6 @@
             <h2 class="text-xl font-bold text-slate-900">AI-Assisted Pothole Prediction &amp; Recurrence Dashboard</h2>
             <span class="badge-demo-pill">Simulated Risk Heuristic</span>
           </div>
-          <p class="text-sm text-slate-600">Estimates which road segments may develop potholes or recurring surface damage using time elapsed since repair, antecedent precipitation, repeated failure cycles, and traffic load.</p>
         </div>
         <div class="flex items-center gap-2">
           <button onclick="openReportModal()" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition">
@@ -543,7 +532,6 @@
             <span id="metric-pothole-high" class="text-2xl font-black text-rose-600">3</span>
             <span class="text-xs text-slate-500">corridors flagged P1</span>
           </div>
-          <p class="text-[11px] text-slate-400 mt-1">Requires immediate mobile inspection</p>
         </div>
 
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
@@ -555,7 +543,6 @@
             <span id="metric-pothole-hotspots" class="text-2xl font-black text-amber-600">5</span>
             <span class="text-xs text-slate-500">repeated failure locations</span>
           </div>
-          <p class="text-[11px] text-slate-400 mt-1">&ge; 3 repeat breakouts within 12 mos</p>
         </div>
 
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
@@ -567,7 +554,6 @@
             <span class="text-2xl font-black text-slate-800">19.4</span>
             <span class="text-xs text-slate-500">months</span>
           </div>
-          <p class="text-[11px] text-slate-400 mt-1">Baseline binder lifespan: 18-24 mos</p>
         </div>
 
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
@@ -579,7 +565,6 @@
             <span class="text-2xl font-black text-indigo-600">3 Crews</span>
             <span class="text-xs text-slate-500">queued for dispatch</span>
           </div>
-          <p class="text-[11px] text-slate-400 mt-1">24-48h intervention target</p>
         </div>
       </div>
 
@@ -588,7 +573,6 @@
         <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 class="font-bold text-slate-900 text-sm">Monitored Road Corridors &amp; Pothole Vulnerability Ranking</h3>
-            <p class="text-xs text-slate-500 mt-0.5">Click any road segment to inspect the transparent formula breakdown and factor weighting.</p>
           </div>
           <div class="flex items-center gap-2">
             <input type="text" id="pothole-search" oninput="renderPotholeTable()" placeholder="Search road name or district..." class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 w-52">
@@ -634,10 +618,6 @@
             </h3>
             <span class="text-[11px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded">Chronic Subsidence</span>
           </div>
-          <p class="text-xs text-slate-600 mb-4">
-            Standard surface patching repeatedly fails at these locations due to weak sub-base foundation, heavy axle pounding, or unaddressed subsurface water intrusion.
-          </p>
-
           <div id="hotspots-list-container" class="space-y-3">
             <!-- Rendered by JS -->
           </div>
@@ -652,10 +632,6 @@
             </h3>
             <span class="text-[11px] bg-slate-100 text-slate-700 font-semibold px-2 py-0.5 rounded">Rule-Based Demo</span>
           </div>
-          <p class="text-xs text-slate-600 mb-4">
-            No black-box decisions. Each road segment's composite risk score (0-100) is determined by transparent engineering factors:
-          </p>
-
           <div class="space-y-3 text-xs">
             <div>
               <div class="flex justify-between font-semibold text-slate-700 mb-1">
@@ -665,7 +641,6 @@
               <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                 <div class="bg-blue-600 h-2 rounded-full" style="width: 25%"></div>
               </div>
-              <p class="text-[11px] text-slate-400 mt-0.5">Asphalt oxidation and binder embrittlement after 12-18 months.</p>
             </div>
 
             <div>
@@ -676,7 +651,6 @@
               <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                 <div class="bg-amber-500 h-2 rounded-full" style="width: 25%"></div>
               </div>
-              <p class="text-[11px] text-slate-400 mt-0.5">Sub-base compaction voids causing craters to reappear at same chainage.</p>
             </div>
 
             <div>
@@ -687,7 +661,6 @@
               <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                 <div class="bg-indigo-600 h-2 rounded-full" style="width: 20%"></div>
               </div>
-              <p class="text-[11px] text-slate-400 mt-0.5">Frequency of public and field officer reports logged on CivicPulse.</p>
             </div>
 
             <div>
@@ -698,7 +671,6 @@
               <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                 <div class="bg-cyan-600 h-2 rounded-full" style="width: 15%"></div>
               </div>
-              <p class="text-[11px] text-slate-400 mt-0.5">Pore water pressure hydraulic stripping under multi-axle freight loads.</p>
             </div>
 
             <div>
@@ -709,7 +681,6 @@
               <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                 <div class="bg-emerald-600 h-2 rounded-full" style="width: 15%"></div>
               </div>
-              <p class="text-[11px] text-slate-400 mt-0.5">Clogged or absent side drains letting stormwater submerge carriageway.</p>
             </div>
           </div>
         </div>
@@ -725,7 +696,6 @@
             <h2 class="text-xl font-bold text-slate-900">Mountain-Road Landslide Risk &amp; Corridor Monitoring</h2>
             <span class="badge-demo-pill">Simulated Geohazard Assessment</span>
           </div>
-          <p class="text-sm text-slate-600">Monitors high-altitude J&amp;K highway passes (NH-44 Ramban, Mughal Road, NH-244 Chenab Gorge, Zojila approach) using slope geometry, rainfall trigger curves, rock lithology, and previous blockages.</p>
         </div>
         <div class="flex items-center gap-2">
           <a href="https://jkdma.jk.gov.in" target="_blank" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition border border-slate-600">
@@ -762,7 +732,6 @@
           <div class="flex items-center justify-between pb-3 border-b border-slate-200 mb-4">
             <div>
               <h3 class="font-bold text-slate-900 text-sm">Antecedent Rainfall &amp; Slide Trigger Correlation</h3>
-              <p class="text-xs text-slate-500">7-Day cumulative rainfall (mm) vs documented blockage events.</p>
             </div>
             <span class="text-[11px] bg-slate-100 text-slate-700 font-semibold px-2 py-0.5 rounded">AWS Simulation</span>
           </div>
@@ -870,12 +839,6 @@
             <h2 class="text-xl font-bold text-slate-900">J&amp;K Highway Early Warning &amp; Response Centre</h2>
             <span class="badge-demo-pill">Simulated Emergency Management</span>
           </div>
-          <p class="text-sm text-slate-600">Centralized hazard alerts, automated rainfall threshold warnings, and administrator incident lifecycle workflow (Active &rarr; Under Review &rarr; Resolved).</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="text-xs bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg border border-slate-200 font-medium">
-            Admin Mode: <strong class="text-emerald-700">Authenticated (PWD/JKDMA)</strong>
-          </span>
         </div>
       </div>
 
@@ -897,9 +860,6 @@
           <button onclick="filterAlerts('Resolved')" id="btn-alert-filter-resolved" class="px-3 py-1.5 rounded font-semibold text-emerald-700 hover:bg-emerald-50">Resolved (<span id="count-resolved-alerts">1</span>)</button>
         </div>
 
-        <div class="text-xs text-slate-500">
-          Showing real-time alert triage queue
-        </div>
       </div>
 
       <!-- Alerts List Container -->
@@ -917,7 +877,6 @@
             <h2 class="text-xl font-bold text-slate-900">Citizen Reporting &amp; Grievance Tracking Portal</h2>
             <span class="text-xs bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">Core Feature</span>
           </div>
-          <p class="text-sm text-slate-600">Report potholes, debris, and road blockages directly to PWD (R&amp;B) engineers. Track complaint resolution status in real-time.</p>
         </div>
         <button onclick="openReportModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2.5 rounded-lg flex items-center gap-2 shadow-sm transition">
           <i data-lucide="plus-circle" class="w-4 h-4"></i>
@@ -965,7 +924,6 @@
               <i data-lucide="list-filter" class="w-4 h-4 text-slate-600"></i>
               <span>Recent Citizen &amp; Highway Patrol Report</span>
             </h3>
-            <span class="text-xs text-slate-500">Shared directly with the Risk Engine &amp; Map</span>
           </div>
           <div class="flex items-center gap-2">
             <label for="citizen-feed-search" class="sr-only">Filter citizen reports</label>
@@ -995,7 +953,6 @@
             <h2 class="text-xl font-bold text-slate-900">Architecture, HackWithAditya 2026 &amp; AI Disclosure</h2>
             <span class="badge-demo-pill">Smart Infrastructure &amp; AI Track</span>
           </div>
-          <p class="text-sm text-slate-600">Modular Python + Web prototype aligned with Aditya University HackWithAditya 2026 evaluation criteria.</p>
         </div>
         <button type="button" onclick="testLiveBackendApi()" class="bg-blue-700 hover:bg-blue-600 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition self-start sm:self-center">
           <i data-lucide="activity" class="w-4 h-4"></i>
