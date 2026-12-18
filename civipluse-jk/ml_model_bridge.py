@@ -1,20 +1,3 @@
-"""
-CivicPulse J&K - Machine Learning Model Bridge & Pipeline Specification
-=======================================================================
-Architecture Document & Interface Contract:
-This file demonstrates how the rule-based heuristic risk engine will seamlessly 
-be superseded by a validated machine learning model (e.g., Random Forest Classifier, 
-XGBoost, or Gradient Boosted Decision Trees) once verified ground-truth 
-geotechnical sensor arrays and historical PWD maintenance logs are integrated.
-
-ETHICAL AI & DATA GOVERNANCE DISCLAIMER:
-In compliance with hackathon prototype guidelines:
-- We do NOT claim to have deployed an operational deep learning model on live roads.
-- No historical ground truth is claimed beyond heuristic engineering guidelines.
-- The interface below establishes strict schema validation and feature normalization
-  so real model weights (.pkl / .onnx) can be swapped in without modifying the frontend.
-"""
-
 import sys
 sys.dont_write_bytecode = True
 

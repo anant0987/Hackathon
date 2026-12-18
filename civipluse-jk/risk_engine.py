@@ -1,18 +1,3 @@
-"""
-CivicPulse J&K - Risk Prediction Engine (Demo Prototype)
-=========================================================
-NOTE ON METHODOLOGY & DATA GOVERNANCE:
-This module implements a transparent, rule-based risk evaluation framework 
-for road infrastructure degradation (potholes) and mountain-road landslide susceptibility 
-across Jammu & Kashmir highway corridors.
-
-DISCLAIMER:
-All predictions produced by this module are DEMO / SIMULATED assessments for hackathon
-evaluation. They are based on heuristic engineering weights combining historical records,
-road age, terrain slope, drainage condition, and antecedent rainfall indices.
-They MUST NOT be construed as certified real-time disaster alerts or official government forecasts.
-"""
-
 from datetime import datetime, date
 import math
 

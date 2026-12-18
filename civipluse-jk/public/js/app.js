@@ -1,15 +1,3 @@
-/**
- * CivicPulse J&K - Main Application Logic & Controller
- * ----------------------------------------------------
- * Orchestrates:
- * - Unified Leaflet Risk Map with layer filters
- * - Dynamic Pothole Prediction calculations & table
- * - Mountain Corridor Landslide Susceptibility & Charts
- * - Early Warning Alert Lifecycle (Acknowledge / Resolve)
- * - Citizen Grievance Submissions & Ticket Tracking
- * - Weather Scenario Simulator (Monsoon vs Dry Season)
- */
-
 let riskEngine;
 let unifiedMap = null;
 let basemapLayers = {};
