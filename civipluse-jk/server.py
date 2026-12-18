@@ -386,6 +386,20 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 "is_repeat_damage": is_repeat,
                 "upvotes": 1,
             }
+            photo_detection = payload.get("photo_detection")
+            if isinstance(photo_detection, dict):
+                signal_score = photo_detection.get("signal_score")
+                if (
+                    isinstance(signal_score, (int, float))
+                    and not isinstance(signal_score, bool)
+                    and 0 <= signal_score <= 100
+                ):
+                    report["photo_detection"] = {
+                        "method": "simulated_visual_heuristic",
+                        "label": str(photo_detection.get("label", "Photo triage result"))[:80],
+                        "signal_score": round(signal_score),
+                        "analyzed_at": str(photo_detection.get("analyzed_at", ""))[:40],
+                    }
             IN_MEMORY_STORE["citizen_reports"].insert(0, report)
             linked["previous_pothole_reports_count"] = linked.get("previous_pothole_reports_count", 0) + 1
             if is_repeat:

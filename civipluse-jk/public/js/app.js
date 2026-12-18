@@ -13,6 +13,9 @@ let weatherMultiplier = 1.0; // 1.0 = Monsoon Window, 0.5 = Dry Season
 let landslideChartInstance = null;
 let modalRainfallChartInstance = null;
 let pendingReportCoordinates = null;
+let reportPhotoUrl = null;
+let reportPhotoDetection = null;
+let reportCameraStream = null;
 const recentSubmittedTickets = [];
 
 function escapeHtml(value) {
@@ -67,6 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
   
   initNavigation();
   initWeatherScenario();
+  initRoadDamageDetection();
   initDialogLightDismissFallback();
   populateCorridorQuickJump();
   initUnifiedMap();
@@ -1462,6 +1466,7 @@ function openReportModal(preselectedSegmentId = null) {
   const modal = document.getElementById('modal-report-damage');
   if (!modal) return;
 
+  resetRoadDamageDetection();
   pendingReportCoordinates = null;
   const gpsStatus = document.getElementById('report-gps-status');
   if (gpsStatus) {
@@ -1494,6 +1499,7 @@ function closeReportModal() {
   } else {
     modal.removeAttribute('open');
   }
+  resetRoadDamageDetection();
 }
 
 function applyReportPreset(preset) {
@@ -1596,6 +1602,286 @@ function updateReportRoadOptions(preferredSegmentId = null) {
   }
 }
 
+function initRoadDamageDetection() {
+  const input = document.getElementById('report-photo');
+  const analyzeButton = document.getElementById('analyze-report-photo');
+  const clearButton = document.getElementById('clear-report-photo');
+  const openCameraButton = document.getElementById('open-report-camera');
+  const captureCameraButton = document.getElementById('capture-report-camera');
+  const closeCameraButton = document.getElementById('close-report-camera');
+  if (!input || !analyzeButton || !clearButton || !openCameraButton || !captureCameraButton || !closeCameraButton) return;
+
+  input.addEventListener('change', () => {
+    const file = input.files && input.files[0];
+    if (!file) {
+      resetRoadDamageDetection();
+      return;
+    }
+
+    showRoadDamagePhoto(file);
+  });
+
+  analyzeButton.addEventListener('click', analyzeRoadDamagePhoto);
+  clearButton.addEventListener('click', () => resetRoadDamageDetection());
+  openCameraButton.addEventListener('click', startReportCamera);
+  captureCameraButton.addEventListener('click', captureReportCameraPhoto);
+  closeCameraButton.addEventListener('click', () => {
+    stopReportCamera();
+    setRoadDamagePhotoStatus('Camera stopped.', false);
+  });
+
+  const reportModal = document.getElementById('modal-report-damage');
+  if (reportModal) reportModal.addEventListener('close', () => resetRoadDamageDetection());
+}
+
+function showRoadDamagePhoto(file) {
+  resetRoadDamageDetection(false);
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    setRoadDamagePhotoStatus('Choose a JPG, PNG, or WebP image.', true);
+    const input = document.getElementById('report-photo');
+    if (input) input.value = '';
+    return;
+  }
+  if (file.size > 8 * 1024 * 1024) {
+    setRoadDamagePhotoStatus('This image exceeds the 8 MB limit. Choose a smaller photo.', true);
+    const input = document.getElementById('report-photo');
+    if (input) input.value = '';
+    return;
+  }
+
+  reportPhotoUrl = URL.createObjectURL(file);
+  const preview = document.getElementById('report-photo-preview');
+  const previewWrap = document.getElementById('report-photo-preview-wrap');
+  const fileName = document.getElementById('report-photo-name');
+  if (preview && previewWrap && fileName) {
+    preview.src = reportPhotoUrl;
+    fileName.textContent = file.name;
+    previewWrap.classList.remove('hidden');
+    previewWrap.classList.add('flex');
+  }
+  setRoadDamagePhotoStatus('Photo ready. Analysis runs locally in this browser; the photo is not uploaded.', false);
+}
+
+async function startReportCamera() {
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+    setRoadDamagePhotoStatus('Live camera is unavailable. Use a secure browser context or choose a photo instead.', true);
+    return;
+  }
+
+  const openButton = document.getElementById('open-report-camera');
+  const cameraWrap = document.getElementById('report-camera-wrap');
+  const video = document.getElementById('report-camera-video');
+  if (!video || !cameraWrap) return;
+
+  if (openButton) {
+    openButton.disabled = true;
+    openButton.textContent = 'Opening camera...';
+  }
+  try {
+    reportCameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false
+    });
+    video.srcObject = reportCameraStream;
+    await video.play();
+    cameraWrap.classList.remove('hidden');
+    setRoadDamagePhotoStatus('Camera is live. Capture a road photo when ready; it stays on this device.', false);
+  } catch (error) {
+    stopReportCamera();
+    const message = error.name === 'NotAllowedError'
+      ? 'Camera permission was denied. Allow camera access or choose a photo instead.'
+      : error.name === 'NotFoundError'
+        ? 'No camera was found. Choose a photo instead.'
+        : 'Could not start the camera. Check browser permissions or choose a photo instead.';
+    setRoadDamagePhotoStatus(message, true);
+  } finally {
+    if (openButton) {
+      openButton.disabled = Boolean(reportCameraStream);
+      openButton.textContent = reportCameraStream ? 'Camera active' : 'Take live photo';
+    }
+  }
+}
+
+function stopReportCamera() {
+  if (reportCameraStream) {
+    reportCameraStream.getTracks().forEach(track => track.stop());
+    reportCameraStream = null;
+  }
+  const video = document.getElementById('report-camera-video');
+  const cameraWrap = document.getElementById('report-camera-wrap');
+  if (video) video.srcObject = null;
+  if (cameraWrap) cameraWrap.classList.add('hidden');
+}
+
+async function captureReportCameraPhoto() {
+  const video = document.getElementById('report-camera-video');
+  if (!video || !reportCameraStream || !video.videoWidth || !video.videoHeight) {
+    setRoadDamagePhotoStatus('Wait for the camera preview before capturing.', true);
+    return;
+  }
+
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+  canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+  canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+  const context = canvas.getContext('2d');
+  if (!context) {
+    setRoadDamagePhotoStatus('Photo capture is unavailable in this browser.', true);
+    return;
+  }
+  context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+  try {
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob(result => {
+        if (result) resolve(result);
+        else reject(new Error('Could not capture a photo from the camera.'));
+      }, 'image/jpeg', 0.9);
+    });
+    const file = new File([blob], `road-photo-${Date.now()}.jpg`, { type: 'image/jpeg' });
+    const input = document.getElementById('report-photo');
+    if (input) input.value = '';
+    showRoadDamagePhoto(file);
+  } catch (error) {
+    setRoadDamagePhotoStatus(error.message || 'Photo capture failed. Try again or choose a photo.', true);
+  }
+}
+
+function setRoadDamagePhotoStatus(message, isError) {
+  const status = document.getElementById('report-photo-status');
+  if (!status) return;
+  status.textContent = message;
+  status.classList.remove('hidden', 'text-rose-700', 'text-slate-700');
+  status.classList.add(isError ? 'text-rose-700' : 'text-slate-700');
+}
+
+function resetRoadDamageDetection(clearInput = true) {
+  stopReportCamera();
+  const input = document.getElementById('report-photo');
+  const preview = document.getElementById('report-photo-preview');
+  const previewWrap = document.getElementById('report-photo-preview-wrap');
+  const fileName = document.getElementById('report-photo-name');
+  const status = document.getElementById('report-photo-status');
+  const analyzeButton = document.getElementById('analyze-report-photo');
+  if (reportPhotoUrl) URL.revokeObjectURL(reportPhotoUrl);
+  reportPhotoUrl = null;
+  reportPhotoDetection = null;
+  if (clearInput && input) input.value = '';
+  if (preview) preview.removeAttribute('src');
+  if (previewWrap) {
+    previewWrap.classList.add('hidden');
+    previewWrap.classList.remove('flex');
+  }
+  if (fileName) fileName.textContent = '';
+  if (status) {
+    status.textContent = '';
+    status.classList.add('hidden');
+    status.classList.remove('text-rose-700', 'text-slate-700');
+  }
+  if (analyzeButton) {
+    analyzeButton.disabled = false;
+    analyzeButton.textContent = 'Analyze photo';
+  }
+  const openCameraButton = document.getElementById('open-report-camera');
+  if (openCameraButton) {
+    openCameraButton.disabled = false;
+    openCameraButton.textContent = 'Take live photo';
+  }
+}
+
+async function analyzeRoadDamagePhoto() {
+  if (!reportPhotoUrl) {
+    setRoadDamagePhotoStatus('Choose a road photo first.', true);
+    return;
+  }
+
+  const analyzeButton = document.getElementById('analyze-report-photo');
+  if (analyzeButton) {
+    analyzeButton.disabled = true;
+    analyzeButton.textContent = 'Analyzing locally...';
+  }
+
+  try {
+    const image = new Image();
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error('The selected image could not be opened.'));
+      image.src = reportPhotoUrl;
+    });
+
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 128 / Math.max(image.naturalWidth, image.naturalHeight));
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('Local image analysis is unavailable in this browser.');
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    let adjacentDifference = 0;
+    let comparisons = 0;
+    let darkPixels = 0;
+    for (let y = 0; y < canvas.height; y += 1) {
+      for (let x = 0; x < canvas.width; x += 1) {
+        const index = (y * canvas.width + x) * 4;
+        const luminance = 0.299 * data[index] + 0.587 * data[index + 1] + 0.114 * data[index + 2];
+        if (luminance < 55) darkPixels += 1;
+        if (x + 1 < canvas.width) {
+          const right = index + 4;
+          const rightLuminance = 0.299 * data[right] + 0.587 * data[right + 1] + 0.114 * data[right + 2];
+          adjacentDifference += Math.abs(luminance - rightLuminance);
+          comparisons += 1;
+        }
+        if (y + 1 < canvas.height) {
+          const below = index + canvas.width * 4;
+          const belowLuminance = 0.299 * data[below] + 0.587 * data[below + 1] + 0.114 * data[below + 2];
+          adjacentDifference += Math.abs(luminance - belowLuminance);
+          comparisons += 1;
+        }
+      }
+    }
+
+    const pixelCount = canvas.width * canvas.height;
+    const textureSignal = Math.min(1, (adjacentDifference / Math.max(1, comparisons)) / 48);
+    const darkSignal = Math.min(1, (darkPixels / pixelCount) / 0.35);
+    const signalScore = Math.round(30 + textureSignal * 45 + darkSignal * 25);
+    const likelyDamage = signalScore >= 58;
+    const label = likelyDamage ? 'Possible surface damage' : 'No strong damage signal';
+    reportPhotoDetection = {
+      method: 'simulated_visual_heuristic',
+      label,
+      signal_score: signalScore,
+      analyzed_at: new Date().toISOString()
+    };
+
+    if (likelyDamage) {
+      const title = document.getElementById('report-title');
+      const type = document.getElementById('report-type');
+      const severity = document.getElementById('report-severity');
+      const description = document.getElementById('report-desc');
+      if (title && !title.value.trim()) title.value = 'Possible road surface damage detected';
+      if (type) type.value = 'Pothole / Road Damage';
+      if (severity && signalScore >= 75) severity.value = 'High';
+      if (description && !description.value.trim()) {
+        description.value = 'Photo triage flagged possible surface damage. Please verify the issue and its severity.';
+      }
+    }
+
+    setRoadDamagePhotoStatus(
+      `${label}. Demo signal: ${signalScore}/100 (not an accuracy or confidence score). Review the photo and confirm or edit the report before submitting.`,
+      false
+    );
+  } catch (error) {
+    reportPhotoDetection = null;
+    setRoadDamagePhotoStatus(error.message || 'Photo analysis failed. Try another image.', true);
+  } finally {
+    if (analyzeButton) {
+      analyzeButton.disabled = false;
+      analyzeButton.textContent = 'Analyze photo';
+    }
+  }
+}
+
 function handleReportSubmit(e) {
   e.preventDefault();
   const title = document.getElementById('report-title').value.trim();
@@ -1635,7 +1921,8 @@ function handleReportSubmit(e) {
     recurrence_note: isRepeat ? "Citizen indicated recurring failure after prior patching." : "",
     upvotes: 1,
     inspector_notes: "Auto-triaged into CivicPulse PWD inspection queue.",
-    assigned_to: `${district} R&B Divisional Unit`
+    assigned_to: `${district} R&B Divisional Unit`,
+    ...(reportPhotoDetection ? { photo_detection: reportPhotoDetection } : {})
   };
 
   // Add to shared records
@@ -1658,6 +1945,7 @@ function handleReportSubmit(e) {
 
   closeReportModal();
   document.getElementById('form-report-damage').reset();
+  resetRoadDamageDetection();
 
   // Refresh views
   updateMapLayers();

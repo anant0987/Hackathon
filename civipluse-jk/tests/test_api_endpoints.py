@@ -101,7 +101,12 @@ class TestServerEndpoints(unittest.TestCase):
             "district": "Ramban",
             "road_segment_id": "SEG-JK-001",
             "severity": "High",
-            "is_repeat_damage": True
+            "is_repeat_damage": True,
+            "photo_detection": {
+                "label": "Possible surface damage",
+                "signal_score": 74,
+                "analyzed_at": "2026-12-18T12:00:00Z"
+            }
         }).encode("utf-8")
         rep_req = urllib.request.Request(
             f"{SERVER_BASE}/api/reports",
@@ -114,6 +119,8 @@ class TestServerEndpoints(unittest.TestCase):
         rep_data = json.loads(rep_res.read().decode("utf-8"))
         self.assertEqual(rep_data["report"]["district"], "Ramban")
         self.assertIn("pothole_score", rep_data["updated_segment_risk"])
+        self.assertEqual(rep_data["report"]["photo_detection"]["signal_score"], 74)
+        self.assertEqual(rep_data["report"]["photo_detection"]["method"], "simulated_visual_heuristic")
 
         # Upvote the newly created report
         rep_id = rep_data["report"]["id"]

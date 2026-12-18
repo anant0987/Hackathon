@@ -302,3 +302,13 @@ dialog.civic-dialog[open]::backdrop {
   margin: 0.75rem !important;
   line-height: 1.4 !important;
 }
+
+.report-camera-video {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  aspect-ratio: 4 / 3;
+  border-radius: 0.5rem;
+  background: #020617;
+  object-fit: cover;
+}
