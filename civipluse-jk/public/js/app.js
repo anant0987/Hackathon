@@ -16,6 +16,9 @@ let pendingReportCoordinates = null;
 let reportPhotoUrl = null;
 let reportPhotoDetection = null;
 let reportCameraStream = null;
+let journeyRouteLayer = null;
+let journeyStartMarker = null;
+let journeyEndMarker = null;
 const recentSubmittedTickets = [];
 
 function escapeHtml(value) {
@@ -318,6 +321,134 @@ function findNearestLocalCorridor(lat, lon) {
     }
   });
   return nearest;
+}
+
+async function geocodeJourneyPlace(query) {
+  if (window.location.protocol.startsWith('http')) {
+    const resp = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`);
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data.results?.length) return data.results[0];
+    }
+  }
+
+  const normalized = query.trim().toLowerCase();
+  const match = window.CIVIC_DATA.segments.find(s =>
+    `${s.name} ${s.short_name} ${s.district} ${s.highway}`.toLowerCase().includes(normalized)
+  );
+  return match ? {
+    display_name: `${match.name} (${match.district}, J&K)`,
+    lat: match.center[0],
+    lon: match.center[1],
+    nearest_corridor_id: match.id,
+    nearest_corridor_name: match.short_name
+  } : null;
+}
+
+async function planJourney() {
+  const startInput = document.getElementById('journey-start-input');
+  const endInput = document.getElementById('journey-end-input');
+  const button = document.getElementById('plan-journey-button');
+  const summary = document.getElementById('journey-route-summary');
+  const startQuery = startInput?.value.trim();
+  const endQuery = endInput?.value.trim();
+
+  if (!startQuery || !endQuery || !unifiedMap) {
+    alertToast('Enter both a starting point and an ending point.');
+    return;
+  }
+
+  if (button) {
+    button.disabled = true;
+    button.innerHTML = '<span>Planning...</span>';
+  }
+
+  try {
+    const [start, end] = await Promise.all([
+      geocodeJourneyPlace(startQuery),
+      geocodeJourneyPlace(endQuery)
+    ]);
+
+    if (!start || !end) {
+      alertToast('Could not find one or both journey locations. Try a J&K town or highway.');
+      return;
+    }
+
+    const routeResp = await fetch(
+      `https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${end.lon},${end.lat}?overview=full&geometries=geojson&steps=false`
+    );
+    if (!routeResp.ok) throw new Error('Route service unavailable');
+    const routeData = await routeResp.json();
+    const route = routeData?.routes?.[0];
+    if (!route?.geometry) throw new Error('No route found');
+
+    clearJourneyLayers();
+
+    const routeCoordinates = route.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+    journeyRouteLayer = L.polyline(routeCoordinates, {
+      color: '#2563eb',
+      weight: 6,
+      opacity: 0.85
+    }).addTo(unifiedMap);
+
+    journeyStartMarker = L.marker([start.lat, start.lon], {
+      title: `Starting point: ${start.display_name}`
+    }).addTo(unifiedMap).bindPopup(`<strong>Start</strong><br>${escapeHtml(start.display_name)}`);
+    journeyEndMarker = L.marker([end.lat, end.lon], {
+      title: `Ending point: ${end.display_name}`
+    }).addTo(unifiedMap).bindPopup(`<strong>End</strong><br>${escapeHtml(end.display_name)}`);
+
+    unifiedMap.fitBounds(journeyRouteLayer.getBounds(), { padding: [40, 40], maxZoom: 12 });
+
+    const distanceKm = route.distance / 1000;
+    const durationMinutes = Math.round(route.duration / 60);
+    const hours = Math.floor(durationMinutes / 60);
+    const minutes = durationMinutes % 60;
+    const durationText = hours > 0 ? `${hours} hr ${minutes} min` : `${minutes} min`;
+
+    summary.classList.remove('hidden');
+    summary.innerHTML = `
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <strong>Journey route:</strong>
+          ${escapeHtml(start.display_name)} <span aria-hidden="true">&rarr;</span> ${escapeHtml(end.display_name)}
+        </div>
+        <div class="font-bold whitespace-nowrap">${distanceKm.toFixed(1)} km &bull; approx. ${durationText}</div>
+      </div>
+    `;
+    alertToast(`Route planned: ${distanceKm.toFixed(1)} km, about ${durationText}.`);
+  } catch (_) {
+    alertToast('Unable to plan this journey. Check the locations or internet connection.');
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.innerHTML = '<i data-lucide="route" class="w-4 h-4"></i><span>Plan Journey</span>';
+      if (window.lucide) window.lucide.createIcons();
+    }
+  }
+}
+
+function clearJourneyLayers() {
+  if (journeyRouteLayer) unifiedMap.removeLayer(journeyRouteLayer);
+  if (journeyStartMarker) unifiedMap.removeLayer(journeyStartMarker);
+  if (journeyEndMarker) unifiedMap.removeLayer(journeyEndMarker);
+  journeyRouteLayer = null;
+  journeyStartMarker = null;
+  journeyEndMarker = null;
+}
+
+function clearJourney() {
+  clearJourneyLayers();
+  const startInput = document.getElementById('journey-start-input');
+  const endInput = document.getElementById('journey-end-input');
+  const summary = document.getElementById('journey-route-summary');
+  if (startInput) startInput.value = '';
+  if (endInput) endInput.value = '';
+  if (summary) {
+    summary.innerHTML = '';
+    summary.classList.add('hidden');
+  }
+  fitAllCorridorsOnMap();
 }
 
 async function searchMapPlace() {

@@ -234,6 +234,35 @@
           </div>
         </div>
 
+        <!-- Journey Planner -->
+        <div class="pt-3 border-t border-slate-100">
+          <form id="journey-planner-form" onsubmit="event.preventDefault(); planJourney();" class="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto_auto] gap-2 items-end">
+            <div>
+              <label for="journey-start-input" class="block text-xs font-semibold text-slate-600 mb-1">Starting point</label>
+              <div class="relative">
+                <i data-lucide="circle-dot" class="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="journey-start-input" required placeholder="e.g. Jammu" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs sm:text-sm rounded-lg pl-9 pr-3 py-2.5 focus:ring-2 focus:ring-blue-500">
+              </div>
+            </div>
+            <div>
+              <label for="journey-end-input" class="block text-xs font-semibold text-slate-600 mb-1">Ending point</label>
+              <div class="relative">
+                <i data-lucide="map-pin" class="w-4 h-4 text-rose-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="journey-end-input" required placeholder="e.g. Srinagar" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs sm:text-sm rounded-lg pl-9 pr-3 py-2.5 focus:ring-2 focus:ring-blue-500">
+              </div>
+            </div>
+            <button type="submit" id="plan-journey-button" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg transition whitespace-nowrap flex items-center justify-center gap-1.5 shadow-sm">
+              <i data-lucide="route" class="w-4 h-4"></i>
+              <span>Plan Journey</span>
+            </button>
+            <button type="button" onclick="clearJourney()" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold px-3 py-2.5 rounded-lg transition whitespace-nowrap flex items-center justify-center gap-1.5">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              <span>Clear</span>
+            </button>
+          </form>
+          <div id="journey-route-summary" class="hidden mt-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-950"></div>
+        </div>
+
         <!-- Collapsible Detailed Dropdown Filters -->
         <details class="group pt-1 border-t border-slate-100">
           <summary class="cursor-pointer text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center justify-between select-none py-1">
