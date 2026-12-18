@@ -1,11 +1,3 @@
-"""
-CivicPulse J&K - Shared Server Corridor & Incident Dataset
-----------------------------------------------------------
-Mirrors the 10 J&K highway segments and baseline citizen reports in
-`public/js/data.js` so Python REST API endpoints evaluate the exact
-same corridors as the frontend GIS map.
-"""
-
 import sys
 sys.dont_write_bytecode = True
 

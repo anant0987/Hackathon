@@ -1,13 +1,3 @@
-/**
- * CivicPulse J&K - Core Shared Database & Incident Store
- * ----------------------------------------------------
- * IMPORTANT HACKATHON DISCLAIMER:
- * All incident records, telemetry, road condition assessments, and alerts 
- * contained herein are DEMO / SIMULATED DATASETS designed to demonstrate
- * the functionality of the CivicPulse J&K prototype.
- * None of these alerts represent official government emergency broadcasts.
- */
-
 window.CIVIC_DATA = {
   metadata: {
     state: "Jammu & Kashmir (UT)",

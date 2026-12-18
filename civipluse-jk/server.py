@@ -1,11 +1,3 @@
-"""
-CivicPulse J&K - Lightweight Native Python Server & API Gateway
-==============================================================
-Runs using Python Standard Library (no pip dependencies required).
-Serves the government web portal and provides REST API endpoints
-connected to `risk_engine.py` and `ml_model_bridge.py`.
-"""
-
 import sys
 # Disable Python bytecode cache files (__pycache__ / *.pyc) before importing local modules
 sys.dont_write_bytecode = True
