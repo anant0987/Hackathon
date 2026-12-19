@@ -4,14 +4,19 @@ sys.dont_write_bytecode = True
 
 import http.server
 import socketserver
+import base64
+import binascii
 import json
 import math
 import os
 import shutil
+import sqlite3
 import threading
 import urllib.parse
 import urllib.request
 import webbrowser
+import uuid
+from contextlib import closing
 from pathlib import Path
 
 # Ensure UTF-8 output on Windows console
@@ -28,10 +33,104 @@ from corridors_data import get_initial_store
 
 PORT = int(os.environ.get("CIVICPULSE_PORT", 8080))
 PUBLIC_DIR = Path(__file__).parent / "public"
+DATA_DIR = Path(os.environ.get("CIVICPULSE_DATA_DIR", Path(__file__).parent / "data")).resolve()
+REPORT_PHOTO_DIR = DATA_DIR / "road-report-photos"
+AUTO_REPORT_DB_PATH = DATA_DIR / "automatic_reports.sqlite3"
+MAX_REQUEST_BODY_BYTES = 3 * 1024 * 1024
+MAX_REPORT_PHOTO_BYTES = 2 * 1024 * 1024
 
 risk_engine = RiskEngine()
 ml_bridge = RoadRiskMLBridge()
 IN_MEMORY_STORE = get_initial_store()
+
+
+def load_persisted_automatic_reports():
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(AUTO_REPORT_DB_PATH)) as connection:
+        with connection:
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS automatic_reports (id TEXT PRIMARY KEY, payload TEXT NOT NULL)"
+            )
+            stored_reports = connection.execute(
+                "SELECT payload FROM automatic_reports ORDER BY rowid DESC"
+            ).fetchall()
+    existing_ids = {report["id"] for report in IN_MEMORY_STORE["citizen_reports"]}
+    for (serialized_report,) in stored_reports:
+        report = json.loads(serialized_report)
+        if report["id"] not in existing_ids:
+            IN_MEMORY_STORE["citizen_reports"].insert(0, report)
+            existing_ids.add(report["id"])
+
+
+def persist_automatic_report(report):
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(AUTO_REPORT_DB_PATH)) as connection:
+        with connection:
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS automatic_reports (id TEXT PRIMARY KEY, payload TEXT NOT NULL)"
+            )
+            connection.execute(
+                """
+                INSERT INTO automatic_reports (id, payload) VALUES (?, ?)
+                ON CONFLICT(id) DO UPDATE SET payload = excluded.payload
+                """,
+                (report["id"], json.dumps(report, ensure_ascii=False)),
+            )
+
+
+def decode_report_photo(data_url):
+    prefix = "data:image/jpeg;base64,"
+    if not isinstance(data_url, str) or not data_url.startswith(prefix):
+        raise ValueError("Automatic report photo must be a JPEG data URL.")
+    encoded = data_url[len(prefix):]
+    if len(encoded) > ((MAX_REPORT_PHOTO_BYTES + 2) // 3) * 4:
+        raise ValueError("Automatic report photo exceeds the 2 MB limit.")
+    try:
+        image_bytes = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError("Automatic report photo is not valid base64.")
+    if len(image_bytes) > MAX_REPORT_PHOTO_BYTES:
+        raise ValueError("Automatic report photo exceeds the 2 MB limit.")
+    if not image_bytes.startswith(b"\xff\xd8\xff"):
+        raise ValueError("Automatic report photo is not a valid JPEG.")
+    return image_bytes
+
+
+def save_report_photo(image_bytes):
+    REPORT_PHOTO_DIR.mkdir(parents=True, exist_ok=True)
+    filename = f"{uuid.uuid4().hex}.jpg"
+    (REPORT_PHOTO_DIR / filename).write_bytes(image_bytes)
+    return f"/api/report-photos/{filename}"
+
+
+def find_duplicate_automatic_report(location, damage_type, detected_at):
+    detection_time = datetime.fromisoformat(detected_at.replace("Z", "+00:00"))
+    for report in IN_MEMORY_STORE["citizen_reports"]:
+        if not report.get("auto_detected") or report.get("type") != damage_type:
+            continue
+        if report.get("status") == "Resolved":
+            continue
+        coordinates = report.get("coordinates")
+        if not isinstance(coordinates, list) or len(coordinates) != 2:
+            continue
+        try:
+            prior_time = datetime.fromisoformat(str(report["reported_date"]).replace("Z", "+00:00"))
+        except (KeyError, ValueError):
+            continue
+        if abs(detection_time - prior_time).total_seconds() > 7 * 24 * 60 * 60:
+            continue
+        prior_accuracy = report.get("location_accuracy_m") or 0
+        current_accuracy = location.get("accuracy_m") or 0
+        radius_m = max(25, min(75, prior_accuracy + current_accuracy))
+        distance_m = haversine_km(
+            location["latitude"], location["longitude"], coordinates[0], coordinates[1]
+        ) * 1000
+        if distance_m <= radius_m:
+            return report
+    return None
+
+
+load_persisted_automatic_reports()
 
 
 def get_weather_multiplier(query_params):
@@ -150,6 +249,23 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
         path = parsed_url.path
         query = urllib.parse.parse_qs(parsed_url.query)
         weather_mult = get_weather_multiplier(query)
+
+        if path.startswith("/api/report-photos/"):
+            filename = urllib.parse.unquote(path.rsplit("/", 1)[-1])
+            if filename != Path(filename).name or not filename.endswith(".jpg"):
+                self.send_json_response(404, {"error": "Report photo not found."})
+                return
+            photo_path = REPORT_PHOTO_DIR / filename
+            if not photo_path.is_file():
+                self.send_json_response(404, {"error": "Report photo not found."})
+                return
+            photo_bytes = photo_path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(photo_bytes)))
+            self.end_headers()
+            self.wfile.write(photo_bytes)
+            return
 
         if path == "/":
             self.send_response(302)
@@ -398,6 +514,12 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
 
         try:
             content_length = int(self.headers.get("Content-Length", 0))
+            if content_length < 0:
+                self.send_json_response(400, {"error": "Invalid Content-Length."})
+                return
+            if content_length > MAX_REQUEST_BODY_BYTES:
+                self.send_json_response(413, {"error": "Request body exceeds the 3 MB limit."})
+                return
             raw_body = self.rfile.read(content_length) if content_length > 0 else b"{}"
             payload = json.loads(raw_body.decode("utf-8"))
         except Exception:
@@ -426,18 +548,79 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_json_response(400, {"error": str(error)})
                 return
 
+            auto_detected = payload.get("auto_detected") is True
+            photo_bytes = None
+            detection = payload.get("photo_detection")
+            detected_at = str(payload.get("detected_at", ""))[:40]
+            damage_type = str(payload.get("type", "Pothole / Road Damage"))[:80]
+            if auto_detected:
+                if not location:
+                    self.send_json_response(400, {"error": "Automatic reports require GPS coordinates."})
+                    return
+                if not isinstance(detection, dict):
+                    self.send_json_response(400, {"error": "Automatic reports require detection metadata."})
+                    return
+                signal_score = detection.get("signal_score")
+                if (
+                    not isinstance(signal_score, (int, float))
+                    or isinstance(signal_score, bool)
+                    or not math.isfinite(signal_score)
+                    or signal_score < 72
+                ):
+                    self.send_json_response(400, {"error": "Automatic report signal must be at least 72/100."})
+                    return
+                try:
+                    datetime.fromisoformat(detected_at.replace("Z", "+00:00"))
+                    photo_bytes = decode_report_photo(payload.get("photo_data_url"))
+                except (ValueError, TypeError) as error:
+                    self.send_json_response(400, {"error": str(error) or "Invalid detection time."})
+                    return
+                duplicate = find_duplicate_automatic_report(location, damage_type, detected_at)
+                if duplicate:
+                    duplicate["sightings_count"] = duplicate.get("sightings_count", 1) + 1
+                    duplicate["last_seen_at"] = detected_at
+                    duplicate["last_seen_coordinates"] = location["coordinates"]
+                    duplicate["last_detection_signal_score"] = round(signal_score)
+                    if location["accuracy_m"] is not None:
+                        previous_accuracy = duplicate.get("location_accuracy_m")
+                        if previous_accuracy is None or location["accuracy_m"] < previous_accuracy:
+                            duplicate["location_accuracy_m"] = location["accuracy_m"]
+                    try:
+                        persist_automatic_report(duplicate)
+                    except sqlite3.Error as error:
+                        self.send_json_response(500, {"error": f"Could not update duplicate report: {error}"})
+                        return
+                    self.send_json_response(200, {
+                        "duplicate": True,
+                        "report": duplicate,
+                    })
+                    return
+
             seg_id = payload.get("road_segment_id", "SEG-JK-001")
             linked = next((s for s in IN_MEMORY_STORE["segments"] if s["id"] == seg_id), IN_MEMORY_STORE["segments"][0])
+            if auto_detected and location:
+                linked, _ = find_nearest_segment(location["latitude"], location["longitude"])
             is_repeat = bool(payload.get("is_repeat_damage", False))
 
-            ticket_id = str(payload.get("id", "")).strip() or f"JK-PWD-2026-{1051 + len(IN_MEMORY_STORE['citizen_reports'])}"
+            ticket_id = (
+                f"JK-AUTO-{uuid.uuid4().hex[:10].upper()}"
+                if auto_detected
+                else str(payload.get("id", "")).strip()
+                or f"JK-PWD-2026-{1051 + len(IN_MEMORY_STORE['citizen_reports'])}"
+            )
+            assigned_to = (
+                f"{linked['district']} R&B Divisional Unit"
+                if auto_detected
+                else str(payload.get("assigned_to", f"{linked['district']} R&B Divisional Unit"))[:120]
+            )
             report = {
                 "id": ticket_id,
                 "title": title,
-                "type": payload.get("type", "Pothole / Road Damage"),
-                "district": payload.get("district", linked["district"]),
+                "type": damage_type,
+                "district": linked["district"] if auto_detected else payload.get("district", linked["district"]),
                 "road_segment_id": linked["id"],
                 "road_name": linked["name"],
+                "area_name": str(payload.get("area_name", f"{linked.get('short_name', linked['name'])}, {linked['district']}"))[:160],
                 "chainage": payload.get("chainage", "Reported Location"),
                 "coordinates": location["coordinates"] if location else None,
                 "latitude": location["latitude"] if location else None,
@@ -446,15 +629,30 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 "location_captured_at": location["captured_at"] if location else None,
                 "severity": payload.get("severity", "Moderate"),
                 "status": "Active",
-                "reported_date": datetime.now().isoformat(),
+                "reported_date": detected_at if auto_detected else datetime.now().isoformat(),
                 "citizen_name": str(payload.get("citizen_name", "")).strip() or "Anonymous Citizen",
                 "description": description,
                 "is_repeat_damage": is_repeat,
                 "upvotes": 1,
+                "assigned_to": assigned_to,
             }
+            if auto_detected and location:
+                report.update({
+                    "auto_detected": True,
+                    "detection_method": "simulated_visual_heuristic",
+                    "sightings_count": 1,
+                    "last_seen_at": detected_at,
+                    "assignment_reason": "Routed by GPS to the nearest monitored corridor and district R&B division.",
+                })
+            if auto_detected and photo_bytes:
+                try:
+                    report["photo_url"] = save_report_photo(photo_bytes)
+                except OSError as error:
+                    self.send_json_response(500, {"error": f"Could not save report photo: {error}"})
+                    return
             if location and payload.get("photo_location"):
                 report["photo_location"] = location
-            photo_detection = payload.get("photo_detection")
+            photo_detection = detection
             if isinstance(photo_detection, dict):
                 signal_score = photo_detection.get("signal_score")
                 if (
@@ -468,6 +666,14 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                         "signal_score": round(signal_score),
                         "analyzed_at": str(photo_detection.get("analyzed_at", ""))[:40],
                     }
+            if auto_detected:
+                try:
+                    persist_automatic_report(report)
+                except sqlite3.Error as error:
+                    if report.get("photo_url"):
+                        (REPORT_PHOTO_DIR / Path(report["photo_url"]).name).unlink(missing_ok=True)
+                    self.send_json_response(500, {"error": f"Could not save automatic report: {error}"})
+                    return
             IN_MEMORY_STORE["citizen_reports"].insert(0, report)
             linked["previous_pothole_reports_count"] = linked.get("previous_pothole_reports_count", 0) + 1
             if is_repeat:

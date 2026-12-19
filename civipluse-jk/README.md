@@ -6,7 +6,9 @@
 - **Python 3.8+** (Uses Python Standard Library; **no external pip packages needed to run!**)
 - Any modern web browser (Edge, Chrome, Firefox, Safari)
 
-The citizen report form includes optional local-only photo triage, with live camera capture where browser permissions and secure context allow. It uses simple image brightness/texture signals, not a trained road-damage model; its score is illustrative, and reports must be reviewed by the citizen. Photos are not uploaded or stored.
+The citizen report form includes optional local-only photo triage. The pothole dashboard also includes an opt-in automatic camera monitor for browser-visible webcams or UVC dashcams. It samples frames locally and automatically submits a JPEG only when the demo brightness/texture heuristic triggers, along with a fresh GPS fix. This is not a trained road-damage model: detections can be false positives and require engineer review. Automatic photos and report metadata are saved by the local server; manual form photos remain local.
+
+Automatic monitoring requires camera and location permission, HTTPS or localhost, and an open foreground browser tab. Connect and start the monitor before travel; never use or adjust the screen while driving. Consumer browser pages may not be able to access proprietary dashcams or continue operating when closed or backgrounded.
 
 ### Run the Server (1-Click or CLI, No Cache Files)
 On Windows, double-click `start_portal.bat` to launch the server and open your browser automatically, or run from the project folder:
@@ -26,6 +28,7 @@ http://127.0.0.1:8080
 - `GET /api/pothole-predictions?weather=monsoon|dry` — Ranked pothole risk predictions
 - `GET /api/landslide-risks?weather=monsoon|dry` — Mountain corridor landslide susceptibility
 - `GET /api/reports` & `POST /api/reports` — Citizen grievance store & live risk recalculation
+- `GET /api/report-photos/<filename>` — Locally stored automatic-detection JPEG evidence
 - `POST /api/predict` — Evaluate any custom corridor JSON payload
 - `GET /api/hackathon-compliance` — HackWithAditya 2026 track & AI disclosure metadata
 
@@ -33,6 +36,7 @@ http://127.0.0.1:8080
 ```powershell
 python -B -m unittest tests/test_risk_engine.py
 python -B -m unittest tests/test_api_endpoints.py
+python -B -m unittest tests/test_automatic_reports.py
 ```
 
 
@@ -65,6 +69,7 @@ civicpulse-jk/
 │       ├── i18n.js            # Persistent English, Hindi, and Telugu translations
 │       ├── login.js           # Demo role selection and sign-in preview
 │       └── app.js             # UI controller, Leaflet maps, and Chart.js integration
+├── data/                       # Local automatic-report SQLite store and captured evidence (gitignored)
 ├── tests/
 │   ├── test_risk_engine.py    # Unit tests for scoring, factors & ML features
 │   └── test_api_endpoints.py  # Server integration tests
