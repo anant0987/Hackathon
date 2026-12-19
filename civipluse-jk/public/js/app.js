@@ -9,7 +9,7 @@ let incidentMarkers = [];
 let hotspotCircles = [];
 let currentSelectedSegmentId = "SEG-JK-001";
 let activeAlertFilter = "all";
-let weatherMultiplier = 1.0; // 1.0 = Monsoon Window, 0.5 = Dry Season
+let weatherMultiplier = 1.0; // Fixed monsoon scenario
 let landslideChartInstance = null;
 let modalRainfallChartInstance = null;
 let pendingReportCoordinates = null;
@@ -73,7 +73,6 @@ document.addEventListener('DOMContentLoaded', () => {
   riskEngine = new CivicRiskEngine();
   
   initNavigation();
-  initWeatherScenario();
   initRoadDamageDetection();
   initDialogLightDismissFallback();
   populateCorridorQuickJump();
@@ -167,35 +166,6 @@ function initNavigation() {
 
     if (window.lucide) window.lucide.createIcons();
   };
-}
-
-// ==========================================
-// WEATHER SCENARIO SIMULATOR
-// ==========================================
-function initWeatherScenario() {
-  const scenarioSelect = document.getElementById('weather-scenario-select');
-  if (scenarioSelect) {
-    scenarioSelect.addEventListener('change', (e) => {
-      const mode = e.target.value;
-      if (mode === 'dry') {
-        weatherMultiplier = 0.45;
-      } else {
-        weatherMultiplier = 1.0;
-      }
-
-      // Recompute and update all views dynamically
-      updateMapLayers();
-      renderPotholeTable();
-      renderHotspotsList();
-      renderLandslideCorridors();
-      updateLandslideChart();
-      selectSegmentForQuickPanel(currentSelectedSegmentId);
-      updateAlertTicker();
-      updateHeroKpis();
-
-      if (window.lucide) window.lucide.createIcons();
-    });
-  }
 }
 
 // ==========================================
