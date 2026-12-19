@@ -56,12 +56,14 @@ civicpulse-jk/
 │   ├── warnings.html          # Early warning centre
 │   ├── citizen.html           # Citizen reporting and tracking
 │   ├── architecture.html      # Architecture and AI disclosure
+│   ├── login.html              # Clearly labeled demo sign-in flow (no authentication)
 │   ├── css/
 │   │   └── custom.css         # Government theme, pulse animations, high-contrast styles
 │   └── js/
 │       ├── data.js            # Shared database (segments, citizen reports, alerts)
 │       ├── riskEngine.js      # Client-side risk calculation engine
 │       ├── i18n.js            # Persistent English, Hindi, and Telugu translations
+│       ├── login.js           # Demo role selection and sign-in preview
 │       └── app.js             # UI controller, Leaflet maps, and Chart.js integration
 ├── tests/
 │   ├── test_risk_engine.py    # Unit tests for scoring, factors & ML features

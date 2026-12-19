@@ -444,3 +444,100 @@ details > summary:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+.login-page {
+  background:
+    radial-gradient(circle at 5% 90%, rgba(59, 130, 246, 0.08), transparent 30rem),
+    linear-gradient(180deg, #f8fafc 0%, #eef4fb 100%);
+}
+
+.login-layout {
+  display: grid;
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 4rem);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 34rem;
+  margin-inline: auto;
+  box-shadow: 0 24px 70px -38px rgba(15, 23, 42, 0.4);
+}
+
+.login-welcome {
+  min-height: 36rem;
+}
+
+.login-decoration {
+  position: absolute;
+  width: 26rem;
+  height: 26rem;
+  right: -9rem;
+  top: 8rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2.5rem rgba(255, 255, 255, 0.035),
+    0 0 0 5rem rgba(255, 255, 255, 0.025);
+  pointer-events: none;
+}
+
+.login-feature-icon {
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.login-role-btn {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #475569;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.login-role-btn:hover {
+  border-color: #93c5fd;
+  background: #f8fbff;
+  color: #1d4ed8;
+}
+
+.login-role-btn.is-active {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+  box-shadow: inset 0 0 0 1px #2563eb;
+}
+
+.login-role-btn:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+@media (min-width: 1024px) {
+  .login-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(28rem, 0.9fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .login-layout {
+    padding-block: 1.5rem;
+  }
+
+  .login-card {
+    border-radius: 1.25rem;
+  }
+}
