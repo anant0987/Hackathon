@@ -129,9 +129,7 @@
             <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i>
             <span>Citizen Portal</span>
           </a>
-          <a href="login.html" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
-            <i data-lucide="lock-keyhole" class="w-4 h-4"></i><span>Sign in</span>
-          </a>
+          
         </div>
       </div>
     </nav>
@@ -156,6 +154,46 @@
           </button>
         </div>
       </div>
+
+      <section id="automatic-road-monitor" class="mb-6 overflow-hidden rounded-xl border border-blue-200 bg-white shadow-sm" aria-labelledby="automatic-road-monitor-title">
+        <div class="border-b border-blue-100 bg-blue-50/70 px-5 py-4">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 id="automatic-road-monitor-title" class="font-bold text-slate-900">Automatic Road Damage Monitor</h3>
+                <span class="badge-demo-pill">Unverified demo heuristic</span>
+              </div>
+              <p class="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">Connect a browser camera, enable GPS, and the demo will scan frames locally. Possible damage triggers an automatic photo-and-location report to the district R&amp;B queue. Camera frames and precise GPS are uploaded only when the visual heuristic triggers; they are not sent to an AI service.</p>
+            </div>
+            <span id="road-monitor-state" class="shrink-0 rounded-full bg-slate-200 px-3 py-1 text-[11px] font-bold text-slate-700" role="status" aria-live="polite">Not connected</span>
+          </div>
+          <p class="mt-2 text-[11px] font-semibold text-amber-900">Prototype only: this is not a trained pothole detector and may create false reports. Set it up before travel; never interact with the screen while driving. Keep this page open.</p>
+        </div>
+        <div class="grid gap-4 p-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,0.7fr)]">
+          <div class="space-y-3">
+            <label for="road-monitor-camera" class="block text-xs font-semibold text-slate-700">Camera device</label>
+            <select id="road-monitor-camera" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="">Default camera (dashcam/UVC webcam exposed to browser)</option>
+            </select>
+            <video id="road-monitor-video" class="hidden max-h-72 w-full rounded-lg bg-slate-950 object-contain" autoplay playsinline muted aria-label="Road camera preview"></video>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="road-monitor-start" type="button" class="rounded-lg bg-blue-700 px-4 py-2 text-xs font-bold text-white hover:bg-blue-600">Connect &amp; start monitoring</button>
+              <button id="road-monitor-stop" type="button" class="hidden rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Stop monitoring</button>
+            </div>
+          </div>
+          <div class="space-y-3">
+            <label class="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-700">
+              <input id="road-monitor-consent" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded text-blue-600">
+              <span>I have permission to use this camera and share GPS. I understand that triggered road frames, coordinates, and detection time are submitted to this demo server.</span>
+            </label>
+            <div class="rounded-lg border border-slate-200 p-3 text-xs">
+              <p id="road-monitor-location" class="text-slate-600" aria-live="polite">GPS: waiting for monitoring to start</p>
+              <p id="road-monitor-last-result" class="mt-2 text-slate-600" aria-live="polite">No frames analyzed yet.</p>
+              <p class="mt-2 text-[11px] text-slate-500">The detector needs camera permission, location permission, a secure page (HTTPS or localhost), and a foreground tab. Automatic reports appear in the Citizen Portal and on the map.</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <!-- Overview Metric Cards -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -359,12 +397,13 @@
           <div class="flex items-start justify-between gap-3">
             <div>
               <h2 id="report-photo-title" class="font-bold text-slate-800">Automated photo triage <span class="badge-demo-pill ml-1">Simulated demo</span></h2>
-              <p class="mt-1 text-[11px] leading-relaxed text-slate-600">Choose a road photo for a local visual-signal demo. It is not a trained detector; confirm details yourself. The photo stays on this device.</p>
+              <p class="mt-1 text-[11px] leading-relaxed text-slate-600">Choose a road photo for a local visual-signal demo. It is not a trained detector; confirm details yourself. The photo stays on this device. We will request your location to attach GPS coordinates to this report; your browser may ask permission.</p>
             </div>
             <i data-lucide="scan-line" class="w-5 h-5 text-blue-700 shrink-0" aria-hidden="true"></i>
           </div>
           <label for="report-photo" class="block font-semibold text-slate-700">Road photo <span class="text-slate-400 font-normal">(optional, up to 8 MB)</span></label>
           <input id="report-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:font-semibold file:text-blue-700 hover:file:bg-blue-100">
+          <p id="report-photo-location-status" class="text-[11px] text-slate-600" aria-live="polite">Photo location: not captured. Add a photo to request GPS, or use the GPS button below.</p>
           <div class="flex items-center gap-2">
             <button type="button" id="open-report-camera" class="rounded-lg border border-blue-200 bg-white px-3 py-2 text-[11px] font-semibold text-blue-800 hover:bg-blue-100">Take live photo</button>
             <span class="text-[10px] text-slate-500">Camera access requires permission and HTTPS or localhost.</span>

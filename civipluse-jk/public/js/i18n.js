@@ -20,34 +20,33 @@
     'Sign in': ['साइन इन करें', 'సైన్ ఇన్'],
     'Sign in | CivicPulse J&K': ['साइन इन | CivicPulse J&K', 'సైన్ ఇన్ | CivicPulse J&K'],
     'Citizen': ['नागरिक', 'పౌరుడు'],
-    'Choose demo access type': ['डेमो पहुँच का प्रकार चुनें', 'డెమో ప్రవేశ రకాన్ని ఎంచుకోండి'],
+    'Employee': ['कर्मचारी', 'ఉద్యోగి'],
+    'Admin': ['प्रशासक', 'నిర్వాహకుడు'],
+    'Account type (verified by server)': ['खाते का प्रकार (सर्वर द्वारा सत्यापित)', 'ఖాతా రకం (సర్వర్ ద్వారా ధృవీకరించబడింది)'],
+    'Secure access:': ['सुरक्षित प्रवेश:', 'సురక్షిత ప్రవేశం:'],
+    'Your account role is verified by the CivicPulse server. Employees and administrators are provisioned by an administrator.': ['आपकी भूमिका CivicPulse सर्वर द्वारा सत्यापित की जाती है। कर्मचारी और प्रशासक खाते मौजूदा प्रशासक बनाते हैं।', 'మీ పాత్రను CivicPulse సర్వర్ ధృవీకరిస్తుంది. ఉద్యోగి మరియు నిర్వాహక ఖాతాలను నిర్వాహకుడు సృష్టిస్తారు.'],
+    'Sign in to report road damage and access your authorized CivicPulse services.': ['सड़क क्षति की रिपोर्ट करने और CivicPulse सेवाओं तक पहुँचने के लिए साइन इन करें।', 'రోడ్డు నష్టాన్ని నివేదించడానికి, అనుమతించిన CivicPulse సేవలను వినియోగించడానికి సైన్ ఇన్ చేయండి.'],
+    'Email address': ['ईमेल पता', 'ఇమెయిల్ చిరునామా'],
+    'Use your account password': ['अपने खाते का पासवर्ड दर्ज करें', 'మీ ఖాతా పాస్‌వర్డ్‌ను నమోదు చేయండి'],
+    'Enter your password': ['अपना पासवर्ड दर्ज करें', 'మీ పాస్‌వర్డ్‌ను నమోదు చేయండి'],
+    'Full name': ['पूरा नाम', 'పూర్తి పేరు'],
+    'At least 12 characters': ['कम से कम 12 अक्षर', 'కనీసం 12 అక్షరాలు'],
+    'New to CivicPulse?': ['CivicPulse पर नए हैं?', 'CivicPulseకు కొత్తవారా?'],
+    'Already have an account?': ['क्या आपका खाता पहले से है?', 'మీకు ఇప్పటికే ఖాతా ఉందా?'],
+    'Create a Citizen account': ['नागरिक खाता बनाएँ', 'పౌర ఖాతాను సృష్టించండి'],
+    'Create account': ['खाता बनाएँ', 'ఖాతాను సృష్టించండి'],
+    'Sign in instead': ['इसके बजाय साइन इन करें', 'బదులుగా సైన్ ఇన్ చేయండి'],
+    'Access is protected by account authentication and role-based permissions.': ['प्रवेश खाता प्रमाणीकरण और भूमिका-आधारित अनुमतियों से सुरक्षित है।', 'ఖాతా ధృవీకరణ మరియు పాత్ర-ఆధారిత అనుమతులతో ప్రవేశం రక్షించబడుతుంది.'],
     'Public services, made clearer': ['सार्वजनिक सेवाएँ, अब और सरल', 'ప్రజా సేవలు మరింత స్పష్టంగా'],
     'Safer roads start with informed communities.': ['सुरक्षित सड़कों की शुरुआत जागरूक समुदायों से होती है।', 'సురక్షిత రహదారులకు అవగాహన కలిగిన సమాజాలే ఆరంభం.'],
     'Explore road-risk information, report damage, and follow public updates across Jammu & Kashmir.': ['जम्मू और कश्मीर में सड़क जोखिम की जानकारी देखें, क्षति की रिपोर्ट करें और सार्वजनिक अपडेट पाएँ।', 'జమ్మూ మరియు కాశ్మీర్‌లో రహదారి ప్రమాద సమాచారాన్ని చూడండి, నష్టాన్ని నివేదించండి, ప్రజా నవీకరణలను తెలుసుకోండి.'],
     'View monitored road corridors': ['निगरानी वाले सड़क मार्ग देखें', 'పర్యవేక్షణలో ఉన్న రహదారులను చూడండి'],
     'Submit and track citizen reports': ['नागरिक रिपोर्ट भेजें और उनकी स्थिति देखें', 'పౌర నివేదికలను సమర్పించి వాటి స్థితిని తెలుసుకోండి'],
     'Review road hazard updates': ['सड़क खतरे के अपडेट देखें', 'రోడ్డు ప్రమాద నవీకరణలను పరిశీలించండి'],
-    'Choose a demo role to preview the appropriate portal flow.': ['पोर्टल का डेमो देखने के लिए भूमिका चुनें।', 'పోర్టల్ డెమోను చూడటానికి పాత్రను ఎంచుకోండి.'],
-    'I am a': ['मैं हूँ', 'నేను'],
-    'Department staff': ['विभागीय कर्मचारी', 'శాఖ సిబ్బంది'],
-    'Email or phone': ['ईमेल या फ़ोन', 'ఇమెయిల్ లేదా ఫోన్'],
     'Department email': ['विभागीय ईमेल', 'శాఖ ఇమెయిల్'],
     'Password': ['पासवर्ड', 'పాస్‌వర్డ్'],
-    'Demo only': ['केवल डेमो', 'డెమో మాత్రమే'],
-    'Enter any demo password': ['डेमो के लिए कोई भी पासवर्ड दर्ज करें', 'డెమో కోసం ఏదైనా పాస్‌వర్డ్ నమోదు చేయండి'],
     'Show password': ['पासवर्ड दिखाएँ', 'పాస్‌వర్డ్ చూపండి'],
     'Hide password': ['पासवर्ड छिपाएँ', 'పాస్‌వర్డ్ దాచండి'],
-    'Preview sign-in flow': ['साइन-इन डेमो देखें', 'సైన్-ఇన్ డెమోను చూడండి'],
-    'Demo prototype:': ['डेमो प्रोटोटाइप:', 'డెమో నమూనా:'],
-    'This page does not authenticate users.': ['यह पृष्ठ उपयोगकर्ताओं की पहचान सत्यापित नहीं करता।', 'ఈ పేజీ వినియోగదారులను ధృవీకరించదు.'],
-    'Credentials are not checked, stored, or sent, and all destination pages remain public.': ['दर्ज जानकारी की जाँच, भंडारण या प्रेषण नहीं होता; सभी गंतव्य पृष्ठ सार्वजनिक हैं।', 'వివరాలు తనిఖీ చేయబడవు, నిల్వ చేయబడవు లేదా పంపబడవు; గమ్య పేజీలన్నీ బహిరంగంగా ఉంటాయి.'],
-    'Demo preview ready': ['डेमो तैयार है', 'డెమో సిద్ధంగా ఉంది'],
-    'No account was verified. Continue to the public page for this demo role.': ['किसी खाते की पुष्टि नहीं हुई। इस डेमो भूमिका के सार्वजनिक पृष्ठ पर जाएँ।', 'ఏ ఖాతా ధృవీకరించబడలేదు. ఈ డెమో పాత్రకు సంబంధించిన బహిరంగ పేజీకి వెళ్లండి.'],
-    'Continue to Citizen Portal': ['नागरिक पोर्टल पर जाएँ', 'పౌర పోర్టల్‌కు వెళ్లండి'],
-    'Continue to Staff Console': ['कर्मचारी पैनल पर जाएँ', 'సిబ్బంది కన్సోల్‌కు వెళ్లండి'],
-    'Just looking around?': ['बस देखना चाहते हैं?', 'చుట్టూ చూడాలనుకుంటున్నారా?'],
-    'Continue without signing in': ['साइन इन किए बिना आगे बढ़ें', 'సైన్ ఇన్ చేయకుండా కొనసాగండి'],
-    'Demo access only. This prototype does not provide account authentication.': ['केवल डेमो पहुँच। यह प्रोटोटाइप खाता प्रमाणीकरण उपलब्ध नहीं कराता।', 'డెమో ప్రవేశం మాత్రమే. ఈ నమూనా ఖాతా ప్రమాణీకరణను అందించదు.'],
     'How It Works': ['यह कैसे काम करता है', 'ఇది ఎలా పనిచేస్తుంది'],
     'Monitored Corridors': ['निगरानी वाले सड़क मार्ग', 'పర్యవేక్షణలో ఉన్న రహదారులు'],
     'High-Risk Corridors': ['उच्च जोखिम वाले मार्ग', 'అధిక ప్రమాద రహదారులు'],
@@ -362,10 +361,6 @@
     ,'PRIORITY 2': ['प्राथमिकता 2', 'ప్రాధాన్యత 2']
     ,'Clear gravel spill from rock catch berms and verify stability of roadside gabion retaining walls.': ['रॉक कैच बांधों से बजरी हटाएँ और सड़क किनारे गेबियन दीवारों की स्थिरता जाँचें।', 'రాక్ క్యాచ్ బెర్మ్‌ల నుంచి కంకర తొలగించి, రోడ్డు పక్క గేబియన్ గోడల స్థిరత్వాన్ని తనిఖీ చేయండి.']
     ,'These simulated prototype alerts are generated for demonstration. In real-world deployment, automated alerts are transmitted via CAP (Common Alerting Protocol) in coordination with SDMA / NDMA and certified highway authorities.': ['ये सिम्युलेटेड प्रोटोटाइप चेतावनियाँ केवल प्रदर्शन के लिए हैं। वास्तविक उपयोग में, SDMA / NDMA और प्रमाणित राजमार्ग अधिकारियों के समन्वय से CAP (Common Alerting Protocol) द्वारा चेतावनियाँ भेजी जाएँगी।', 'ఈ అనుకరణ నమూనా హెచ్చరికలు ప్రదర్శన కోసం మాత్రమే. వాస్తవ వినియోగంలో SDMA / NDMA మరియు ధృవీకరించిన హైవే అధికారుల సమన్వయంతో CAP (Common Alerting Protocol) ద్వారా హెచ్చరికలు పంపబడతాయి.']
-    ,'e.g. JK-PWD-2026-1042': ['उदाहरण: JK-PWD-2026-1042', 'ఉదా. JK-PWD-2026-1042']
-    ,'JK-PWD-2026-1042': ['JK-PWD-2026-1042', 'JK-PWD-2026-1042']
-    ,'JK-PWD-2026-1043': ['JK-PWD-2026-1043', 'JK-PWD-2026-1043']
-    ,'JK-PWD-2026-1050': ['JK-PWD-2026-1050', 'JK-PWD-2026-1050']
     ,'server.py': ['server.py', 'server.py']
     ,'The Python backend (': ['Python बैकएंड (', 'Python బ్యాకెండ్ (']
     ,') serves active REST endpoints:': [') सक्रिय REST endpoints उपलब्ध कराता है:', ') క్రియాశీల REST endpoints అందిస్తుంది:']
