@@ -312,3 +312,135 @@ dialog.civic-dialog[open]::backdrop {
   background: #020617;
   object-fit: cover;
 }
+
+/* Shared dashboard spacing and responsive interaction polish */
+main.max-w-7xl {
+  width: 100%;
+  max-width: 90rem;
+  padding: clamp(1.25rem, 2.5vw, 2rem) clamp(1rem, 3vw, 2.25rem);
+}
+
+main > .grid:first-child {
+  gap: clamp(0.75rem, 1.5vw, 1rem);
+  margin-bottom: clamp(1.25rem, 2vw, 1.75rem);
+}
+
+main section {
+  scroll-margin-top: 1.5rem;
+}
+
+.civic-card {
+  border-radius: 1rem;
+}
+
+.civic-card-hover:focus-visible {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2), 0 8px 20px -8px rgba(15, 23, 42, 0.18);
+}
+
+header nav a {
+  min-height: 2.5rem;
+  justify-content: center;
+  transition: color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+header nav a:hover {
+  transform: translateY(-1px);
+}
+
+header nav a[aria-current="page"] {
+  color: #fff;
+  background-color: #2563eb;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+select:not(#language-select),
+textarea {
+  min-height: 2.5rem;
+  border-radius: 0.625rem;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+select:not(#language-select):focus,
+textarea:focus {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: #2563eb;
+}
+
+details > summary {
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+details > summary:hover {
+  color: #1d4ed8;
+}
+
+#unified-map,
+#landslide-map {
+  height: clamp(26rem, 56vh, 38rem);
+}
+
+#unified-quick-panel {
+  border-color: #dbe3ee;
+  box-shadow: 0 12px 30px -20px rgba(15, 23, 42, 0.35);
+}
+
+@media (max-width: 768px) {
+  main.max-w-7xl {
+    padding-block: 1rem 1.5rem;
+  }
+
+  #unified-map,
+  #landslide-map {
+    height: 25rem;
+  }
+
+  #unified-map ~ .absolute.top-3.right-3 {
+    width: min(12rem, calc(100% - 1.5rem));
+  }
+}
+
+@media (max-width: 640px) {
+  main > .grid:first-child {
+    gap: 0.625rem;
+  }
+
+  header nav > div > div {
+    scroll-snap-type: x proximity;
+    padding-inline: 0.25rem;
+  }
+
+  header nav a {
+    scroll-snap-align: start;
+  }
+
+  #emergency-alert-banner {
+    align-items: flex-start;
+  }
+
+  #emergency-alert-banner > div:first-child {
+    min-width: 0;
+  }
+
+  #unified-map,
+  #landslide-map {
+    height: 22rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
