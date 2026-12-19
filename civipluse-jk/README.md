@@ -49,7 +49,13 @@ civicpulse-jk/
 ├── risk_engine.py             # Transparent rule-based risk prediction engine
 ├── ml_model_bridge.py         # Swappable ML pipeline & feature extraction contract
 ├── public/
-│   ├── index.html             # Main single-page application dashboard
+│   ├── index.html             # Redirect entry point
+│   ├── map.html               # Unified road risk map
+│   ├── potholes.html          # Pothole prediction dashboard
+│   ├── landslide.html         # Landslide and mountain roads
+│   ├── warnings.html          # Early warning centre
+│   ├── citizen.html           # Citizen reporting and tracking
+│   ├── architecture.html      # Architecture and AI disclosure
 │   ├── css/
 │   │   └── custom.css         # Government theme, pulse animations, high-contrast styles
 │   └── js/

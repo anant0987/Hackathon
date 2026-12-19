@@ -125,13 +125,26 @@ function goToTicketTracker() {
 // ==========================================
 function initNavigation() {
   window.switchTab = function(tabId) {
+    const pageByTab = {
+      'unified-map': 'map.html',
+      'pothole-prediction': 'potholes.html',
+      'landslide-risk': 'landslide.html',
+      'warning-centre': 'warnings.html',
+      'citizen-portal': 'citizen.html',
+      'model-arch': 'architecture.html'
+    };
+    const targetContent = document.getElementById(`tab-content-${tabId}`);
+    if (!targetContent && pageByTab[tabId]) {
+      window.location.href = pageByTab[tabId];
+      return;
+    }
+
     document.querySelectorAll('.tab-pane').forEach(el => el.classList.add('hidden'));
     document.querySelectorAll('.nav-tab-btn').forEach(btn => {
       btn.classList.remove('bg-blue-600', 'text-white', 'shadow-sm');
       btn.classList.add('text-slate-300');
     });
 
-    const targetContent = document.getElementById(`tab-content-${tabId}`);
     const targetNav = document.getElementById(`nav-${tabId}`);
     if (targetContent) targetContent.classList.remove('hidden');
     if (targetNav) {
