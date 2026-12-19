@@ -5,18 +5,26 @@ sys.dont_write_bytecode = True
 import http.server
 import socketserver
 import base64
+import bcrypt
 import binascii
 import json
+import hashlib
+import hmac
 import math
 import os
+import re
+import secrets
 import shutil
 import sqlite3
 import threading
+import time
 import urllib.parse
 import urllib.request
 import webbrowser
 import uuid
+from collections import defaultdict, deque
 from contextlib import closing
+from http.cookies import SimpleCookie
 from pathlib import Path
 
 # Ensure UTF-8 output on Windows console
@@ -36,12 +44,207 @@ PUBLIC_DIR = Path(__file__).parent / "public"
 DATA_DIR = Path(os.environ.get("CIVICPULSE_DATA_DIR", Path(__file__).parent / "data")).resolve()
 REPORT_PHOTO_DIR = DATA_DIR / "road-report-photos"
 AUTO_REPORT_DB_PATH = DATA_DIR / "automatic_reports.sqlite3"
+SECURITY_DB_PATH = DATA_DIR / "civicpulse_security.sqlite3"
 MAX_REQUEST_BODY_BYTES = 3 * 1024 * 1024
 MAX_REPORT_PHOTO_BYTES = 2 * 1024 * 1024
+SESSION_TTL_SECONDS = 12 * 60 * 60
+COOKIE_SECURE = os.environ.get("CIVICPULSE_COOKIE_SECURE", "").lower() == "true"
+_secret_setting = os.environ.get("CIVICPULSE_SECRET_KEY")
+if _secret_setting and len(_secret_setting.encode("utf-8")) < 32:
+    raise RuntimeError("CIVICPULSE_SECRET_KEY must contain at least 32 bytes.")
+AUTH_SECRET = _secret_setting.encode("utf-8") if _secret_setting else secrets.token_bytes(32)
+_DUMMY_PASSWORD_HASH = bcrypt.hashpw(b"civicpulse-dummy", bcrypt.gensalt(rounds=12))
+_rate_limit_buckets = defaultdict(deque)
+_rate_limit_lock = threading.Lock()
 
 risk_engine = RiskEngine()
 ml_bridge = RoadRiskMLBridge()
 IN_MEMORY_STORE = get_initial_store()
+
+
+def security_connection():
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(SECURITY_DB_PATH, timeout=10)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA busy_timeout = 10000")
+    return connection
+
+
+def secret_digest(value):
+    return hmac.new(AUTH_SECRET, value.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def validate_password(password):
+    if not isinstance(password, str):
+        raise ValueError("Password must be between 12 and 72 UTF-8 bytes.")
+    try:
+        password_length = len(password.encode("utf-8"))
+    except UnicodeEncodeError:
+        raise ValueError("Password contains invalid characters.")
+    if not 12 <= password_length <= 72:
+        raise ValueError("Password must be between 12 and 72 UTF-8 bytes.")
+
+
+def validate_text(value, label, max_length, required=True):
+    if not isinstance(value, str):
+        raise ValueError(f"{label} must be text.")
+    value = value.strip()
+    if required and not value:
+        raise ValueError(f"{label} is required.")
+    if len(value) > max_length:
+        raise ValueError(f"{label} must be {max_length} characters or fewer.")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError(f"{label} contains invalid characters.")
+    return value
+
+
+def normalize_email(email):
+    if not isinstance(email, str):
+        raise ValueError("A valid email address is required.")
+    normalized = email.strip().lower()
+    try:
+        normalized.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("A valid email address is required.")
+    if len(normalized) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", normalized):
+        raise ValueError("A valid email address is required.")
+    return normalized
+
+
+def public_user(user):
+    return {
+        "id": user["id"],
+        "email": user["email"],
+        "display_name": user["display_name"],
+        "role": user["role"],
+        "active": bool(user["active"]),
+        "created_at": user["created_at"],
+    }
+
+
+def initialize_security_store():
+    bootstrap_email = os.environ.get("CIVICPULSE_BOOTSTRAP_ADMIN_EMAIL")
+    bootstrap_password = os.environ.get("CIVICPULSE_BOOTSTRAP_ADMIN_PASSWORD")
+    if bool(bootstrap_email) != bool(bootstrap_password):
+        raise RuntimeError("Set both bootstrap admin environment variables or neither.")
+    if bootstrap_password:
+        validate_password(bootstrap_password)
+        bootstrap_email = normalize_email(bootstrap_email)
+
+    with closing(security_connection()) as connection:
+        with connection:
+            connection.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS users (
+                    id TEXT PRIMARY KEY,
+                    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    display_name TEXT NOT NULL,
+                    password_hash BLOB NOT NULL,
+                    role TEXT NOT NULL CHECK (role IN ('citizen', 'employee', 'admin')),
+                    active INTEGER NOT NULL DEFAULT 1,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS sessions (
+                    token_hash TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL REFERENCES users(id),
+                    csrf_hash TEXT NOT NULL,
+                    expires_at REAL NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS audit_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    timestamp TEXT NOT NULL,
+                    details_json TEXT NOT NULL DEFAULT '{}'
+                );
+                CREATE TABLE IF NOT EXISTS user_reports (
+                    id TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+                CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp);
+                """
+            )
+            if bootstrap_email:
+                existing_admin = connection.execute(
+                    "SELECT id FROM users WHERE role = 'admin' LIMIT 1"
+                ).fetchone()
+                if not existing_admin:
+                    connection.execute(
+                        """
+                        INSERT INTO users (id, email, display_name, password_hash, role, created_at)
+                        VALUES (?, ?, ?, ?, 'admin', ?)
+                        """,
+                        (
+                            uuid.uuid4().hex,
+                            bootstrap_email,
+                            "CivicPulse Administrator",
+                            bcrypt.hashpw(bootstrap_password.encode("utf-8"), bcrypt.gensalt(rounds=12)),
+                            datetime.now().astimezone().isoformat(),
+                        ),
+                    )
+
+
+def persist_user_report(report):
+    with closing(security_connection()) as connection:
+        with connection:
+            connection.execute(
+                """
+                INSERT INTO user_reports (id, payload, created_at) VALUES (?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET payload = excluded.payload
+                """,
+                (report["id"], json.dumps(report, ensure_ascii=False), datetime.now().astimezone().isoformat()),
+            )
+
+
+def load_persisted_user_reports():
+    with closing(security_connection()) as connection:
+        stored_reports = connection.execute(
+            "SELECT payload FROM user_reports ORDER BY rowid DESC"
+        ).fetchall()
+    existing_ids = {report["id"] for report in IN_MEMORY_STORE["citizen_reports"]}
+    for (serialized_report,) in stored_reports:
+        report = json.loads(serialized_report)
+        if report["id"] not in existing_ids:
+            IN_MEMORY_STORE["citizen_reports"].insert(0, report)
+            existing_ids.add(report["id"])
+
+
+def write_audit_entry(user, action, details=None):
+    with closing(security_connection()) as connection:
+        with connection:
+            connection.execute(
+                """
+                INSERT INTO audit_logs (user_id, role, action, timestamp, details_json)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    user["id"],
+                    user["role"],
+                    action,
+                    datetime.now().astimezone().isoformat(),
+                    json.dumps(details or {}, separators=(",", ":")),
+                ),
+            )
+
+
+def rate_limit_key(key, limit, window_seconds, record=True):
+    now = time.monotonic()
+    with _rate_limit_lock:
+        bucket = _rate_limit_buckets[key]
+        while bucket and now - bucket[0] >= window_seconds:
+            bucket.popleft()
+        if len(bucket) >= limit:
+            return max(1, int(window_seconds - (now - bucket[0])))
+        if record:
+            bucket.append(now)
+        return 0
 
 
 def load_persisted_automatic_reports():
@@ -131,6 +334,8 @@ def find_duplicate_automatic_report(location, damage_type, detected_at):
 
 
 load_persisted_automatic_reports()
+initialize_security_store()
+load_persisted_user_reports()
 
 
 def get_weather_multiplier(query_params):
@@ -231,18 +436,104 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(PUBLIC_DIR), **kwargs)
 
     def end_headers(self):
-        # Add CORS and strict no-cache headers so no stale browser cache is used
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
         self.send_header('Pragma', 'no-cache')
         self.send_header('Expires', '0')
         super().end_headers()
 
     def do_OPTIONS(self):
-        self.send_response(200)
+        self.send_response(405)
         self.end_headers()
+
+    def log_message(self, _format_string, *_args):
+        # Never log query strings, which can contain exact GPS coordinates.
+        del _format_string, _args
+        path = urllib.parse.urlparse(self.path).path
+        sys.stderr.write(f"{self.log_date_time_string()} {path}\n")
+
+    def apply_api_rate_limit(self, key_suffix="general", limit=300, window=60):
+        client = self.client_address[0] if self.client_address else "unknown"
+        retry_after = rate_limit_key(f"{key_suffix}:{client}", limit, window)
+        if retry_after:
+            self.send_json_response(
+                429,
+                {"error": "Too many requests. Please retry later."},
+                {"Retry-After": str(retry_after)},
+            )
+            return False
+        return True
+
+    def get_authenticated_user(self):
+        cookie = SimpleCookie()
+        try:
+            cookie.load(self.headers.get("Cookie", ""))
+        except Exception:
+            return None
+        morsel = cookie.get("civicpulse_session")
+        if not morsel or not morsel.value or len(morsel.value) > 256:
+            return None
+
+        with closing(security_connection()) as connection:
+            row = connection.execute(
+                """
+                SELECT users.id, users.email, users.display_name, users.role, users.active,
+                       users.created_at, sessions.csrf_hash
+                FROM sessions JOIN users ON users.id = sessions.user_id
+                WHERE sessions.token_hash = ? AND sessions.expires_at > ?
+                """,
+                (secret_digest(morsel.value), time.time()),
+            ).fetchone()
+        if not row or not row["active"]:
+            return None
+
+        csrf_token = secret_digest("csrf:" + morsel.value)
+        return {
+            "id": row["id"],
+            "email": row["email"],
+            "display_name": row["display_name"],
+            "role": row["role"],
+            "active": bool(row["active"]),
+            "created_at": row["created_at"],
+            "csrf_hash": row["csrf_hash"],
+            "csrf_token": csrf_token,
+            "session_token": morsel.value,
+        }
+
+    def require_user(self, roles=None, csrf=False):
+        user = self.get_authenticated_user()
+        if not user:
+            self.send_json_response(401, {"error": "Authentication required."})
+            return None
+        if roles and user["role"] not in roles:
+            self.send_json_response(403, {"error": "You are not authorized to perform this action."})
+            return None
+        if csrf:
+            if not self.is_same_origin():
+                self.send_json_response(403, {"error": "Cross-origin request rejected."})
+                return None
+            supplied_token = self.headers.get("X-CSRF-Token", "")
+            if not supplied_token or not hmac.compare_digest(
+                secret_digest(supplied_token), user["csrf_hash"]
+            ):
+                self.send_json_response(403, {"error": "Valid CSRF token required."})
+                return None
+        return user
+
+    def is_same_origin(self):
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True
+        scheme = "https" if COOKIE_SECURE else "http"
+        expected_origin = f"{scheme}://{self.headers.get('Host', '')}"
+        return hmac.compare_digest(origin.rstrip("/"), expected_origin)
+
+    def session_cookie_header(self, token, max_age):
+        cookie = f"civicpulse_session={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}"
+        if COOKIE_SECURE:
+            cookie += "; Secure"
+        return cookie
 
     def do_GET(self):
         parsed_url = urllib.parse.urlparse(self.path)
@@ -250,15 +541,56 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
         query = urllib.parse.parse_qs(parsed_url.query)
         weather_mult = get_weather_multiplier(query)
 
+        if path.startswith("/api/") and not self.apply_api_rate_limit():
+            return
+
+        if path == "/api/auth/me":
+            user = self.require_user()
+            if user:
+                self.send_json_response(200, {
+                    "user": public_user(user),
+                    "csrf_token": user["csrf_token"],
+                })
+            return
+
+        if path not in {
+            "/api/health",
+            "/api/model-status",
+            "/api/hackathon-compliance",
+        } and path.startswith("/api/"):
+            required_roles = ("admin",) if path == "/api/users" or path == "/api/audit-logs" else None
+            user = self.require_user(roles=required_roles)
+            if not user:
+                return
+
         if path.startswith("/api/report-photos/"):
+            user = self.require_user()
+            if not user:
+                return
             filename = urllib.parse.unquote(path.rsplit("/", 1)[-1])
             if filename != Path(filename).name or not filename.endswith(".jpg"):
                 self.send_json_response(404, {"error": "Report photo not found."})
+                return
+            report = next(
+                (
+                    item
+                    for item in IN_MEMORY_STORE["citizen_reports"]
+                    if item.get("photo_url") == f"/api/report-photos/{filename}"
+                ),
+                None,
+            )
+            if not report:
+                self.send_json_response(404, {"error": "Report photo not found."})
+                return
+            if user["role"] == "citizen" and report.get("owner_user_id") != user["id"]:
+                self.send_json_response(403, {"error": "You are not authorized to view this report photo."})
                 return
             photo_path = REPORT_PHOTO_DIR / filename
             if not photo_path.is_file():
                 self.send_json_response(404, {"error": "Report photo not found."})
                 return
+            if user["role"] in ("employee", "admin"):
+                write_audit_entry(user, "report.photo_view", {"report_id": report["id"]})
             photo_bytes = photo_path.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "image/jpeg")
@@ -349,9 +681,54 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         elif path == "/api/reports":
+            if user["role"] == "citizen":
+                reports = [
+                    report for report in IN_MEMORY_STORE["citizen_reports"]
+                    if report.get("owner_user_id") == user["id"]
+                ]
+                reports = [
+                    {key: value for key, value in report.items() if key not in ("owner_user_id", "reporter_email")}
+                    for report in reports
+                ]
+            else:
+                reports = IN_MEMORY_STORE["citizen_reports"]
+                if not rate_limit_key(f"audit-reports-list:{user['id']}", 1, 60):
+                    write_audit_entry(user, "reports.list")
             self.send_json_response(200, {
-                "count": len(IN_MEMORY_STORE["citizen_reports"]),
-                "reports": IN_MEMORY_STORE["citizen_reports"],
+                "count": len(reports),
+                "reports": reports,
+            })
+            return
+
+        elif path == "/api/users":
+            write_audit_entry(user, "user.list")
+            with closing(security_connection()) as connection:
+                rows = connection.execute(
+                    "SELECT id, email, display_name, role, active, created_at FROM users ORDER BY created_at DESC"
+                ).fetchall()
+            self.send_json_response(200, {"users": [public_user(row) for row in rows]})
+            return
+
+        elif path == "/api/audit-logs":
+            write_audit_entry(user, "audit.view")
+            with closing(security_connection()) as connection:
+                rows = connection.execute(
+                    """
+                    SELECT user_id, role, action, timestamp, details_json
+                    FROM audit_logs ORDER BY id DESC LIMIT 500
+                    """
+                ).fetchall()
+            self.send_json_response(200, {
+                "logs": [
+                    {
+                        "user_id": row["user_id"],
+                        "role": row["role"],
+                        "action": row["action"],
+                        "timestamp": row["timestamp"],
+                        "details": json.loads(row["details_json"]),
+                    }
+                    for row in rows
+                ]
             })
             return
 
@@ -369,6 +746,9 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 lon = float(query.get("lon", [None])[0])
             except (TypeError, ValueError):
                 self.send_json_response(400, {"error": "Valid numeric 'lat' and 'lon' query parameters are required."})
+                return
+            if not math.isfinite(lat) or not math.isfinite(lon) or not -90 <= lat <= 90 or not -180 <= lon <= 180:
+                self.send_json_response(400, {"error": "Coordinates are outside valid latitude/longitude ranges."})
                 return
 
             seg, dist_km = find_nearest_segment(lat, lon)
@@ -394,8 +774,8 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
 
         elif path == "/api/geocode":
             q = (query.get("q", [""])[0] or "").strip()
-            if not q:
-                self.send_json_response(400, {"error": "Query parameter 'q' is required."})
+            if not q or len(q) > 120:
+                self.send_json_response(400, {"error": "Query parameter 'q' must contain 1 to 120 characters."})
                 return
 
             # 1. Try live OpenStreetMap Nominatim scoped to Jammu & Kashmir / India
@@ -455,24 +835,14 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             except (TypeError, ValueError):
                 self.send_json_response(400, {"error": "Valid numeric 'lat' and 'lon' query parameters are required."})
                 return
+            if not math.isfinite(lat) or not math.isfinite(lon) or not -90 <= lat <= 90 or not -180 <= lon <= 180:
+                self.send_json_response(400, {"error": "Coordinates are outside valid latitude/longitude ranges."})
+                return
 
             nearest, dist_km = find_nearest_segment(lat, lon)
-            nom_rev = query_nominatim("reverse", {
-                "lat": lat,
-                "lon": lon,
-                "format": "jsonv2",
-                "zoom": 14,
-            })
-
-            if isinstance(nom_rev, dict) and nom_rev.get("display_name"):
-                place_name = nom_rev["display_name"]
-                addr = nom_rev.get("address", {})
-                district = addr.get("state_district") or addr.get("county") or nearest["district"]
-                source = "nominatim_osm"
-            else:
-                place_name = f"Near {nearest['short_name']} ({nearest['district']} District)"
-                district = nearest["district"]
-                source = "local_corridor_fallback"
+            place_name = f"Near {nearest['short_name']} ({nearest['district']} District)"
+            district = nearest["district"]
+            source = "local_corridor_fallback"
 
             self.send_json_response(200, {
                 "lat": lat,
@@ -505,6 +875,17 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             })
             return
 
+        if path.endswith(".html") and path != "/login.html":
+            page_user = self.require_user()
+            if not page_user:
+                return
+            if path == "/admin.html" and page_user["role"] != "admin":
+                self.send_json_response(403, {"error": "Admin access required."})
+                return
+            if path == "/warnings.html" and page_user["role"] == "citizen":
+                self.send_json_response(403, {"error": "Employee or Admin access required."})
+                return
+
         # Serve static files from public/ directory
         super().do_GET()
 
@@ -512,7 +893,27 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
         parsed_url = urllib.parse.urlparse(self.path)
         path = parsed_url.path
 
+        if path.startswith("/api/") and not self.apply_api_rate_limit():
+            return
+        if path in ("/api/auth/login", "/api/auth/register"):
+            if not self.is_same_origin():
+                self.send_json_response(403, {"error": "Cross-origin request rejected."})
+                return
+            client = self.client_address[0] if self.client_address else "unknown"
+            limit, window, suffix = (60, 900, "auth-login-ip") if path.endswith("/login") else (8, 3600, "auth-register-ip")
+            retry_after = rate_limit_key(f"{suffix}:{client}", limit, window)
+            if retry_after:
+                self.send_json_response(
+                    429,
+                    {"error": "Too many authentication attempts. Please retry later."},
+                    {"Retry-After": str(retry_after)},
+                )
+                return
+
         try:
+            if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+                self.send_json_response(415, {"error": "Content-Type must be application/json."})
+                return
             content_length = int(self.headers.get("Content-Length", 0))
             if content_length < 0:
                 self.send_json_response(400, {"error": "Invalid Content-Length."})
@@ -522,12 +923,311 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 return
             raw_body = self.rfile.read(content_length) if content_length > 0 else b"{}"
             payload = json.loads(raw_body.decode("utf-8"))
-        except Exception:
+            if not isinstance(payload, dict):
+                raise ValueError("JSON request body must be an object.")
+        except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
             self.send_json_response(400, {"error": "Invalid JSON request body."})
             return
 
+        if path == "/api/auth/login":
+            client = self.client_address[0] if self.client_address else "unknown"
+            try:
+                email = normalize_email(payload.get("email"))
+            except ValueError:
+                email = "invalid"
+            email_limit_key = f"auth-login-email:{client}:{email}"
+            retry_after = rate_limit_key(email_limit_key, 8, 900, record=False)
+            if retry_after:
+                self.send_json_response(
+                    429,
+                    {"error": "Too many authentication attempts. Please retry later."},
+                    {"Retry-After": str(retry_after)},
+                )
+                return
+
+            password = payload.get("password")
+            try:
+                password_length = len(password.encode("utf-8")) if isinstance(password, str) else 0
+            except UnicodeEncodeError:
+                password_length = 257
+            if not isinstance(password, str) or password_length > 72:
+                password = ""
+            with closing(security_connection()) as connection:
+                account = connection.execute(
+                    "SELECT * FROM users WHERE email = ? COLLATE NOCASE",
+                    (email,),
+                ).fetchone()
+            password_hash = account["password_hash"] if account else _DUMMY_PASSWORD_HASH
+            password_matches = bcrypt.checkpw(password.encode("utf-8"), password_hash)
+            if not account or not account["active"] or not password_matches:
+                rate_limit_key(email_limit_key, 8, 900)
+                self.send_json_response(401, {"error": "Invalid email or password."})
+                return
+            with _rate_limit_lock:
+                _rate_limit_buckets.pop(email_limit_key, None)
+
+            session_token = secrets.token_urlsafe(32)
+            csrf_token = secret_digest("csrf:" + session_token)
+            expires_at = time.time() + SESSION_TTL_SECONDS
+            with closing(security_connection()) as connection:
+                with connection:
+                    connection.execute("DELETE FROM sessions WHERE expires_at <= ?", (time.time(),))
+                    connection.execute(
+                        """
+                        INSERT INTO sessions (token_hash, user_id, csrf_hash, expires_at, created_at)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        (
+                            secret_digest(session_token),
+                            account["id"],
+                            secret_digest(csrf_token),
+                            expires_at,
+                            datetime.now().astimezone().isoformat(),
+                        ),
+                    )
+            user = {
+                "id": account["id"],
+                "role": account["role"],
+            }
+            write_audit_entry(user, "auth.login")
+            self.send_json_response(
+                200,
+                {
+                    "user": public_user(account),
+                    "csrf_token": csrf_token,
+                },
+                {"Set-Cookie": self.session_cookie_header(session_token, SESSION_TTL_SECONDS)},
+            )
+            return
+
+        if path == "/api/auth/register":
+            name = payload.get("display_name")
+            password = payload.get("password")
+            try:
+                email = normalize_email(payload.get("email"))
+                name = validate_text(name, "Name", 100)
+                validate_password(password)
+            except ValueError as error:
+                self.send_json_response(400, {"error": str(error)})
+                return
+            if payload.get("role") not in (None, "citizen"):
+                self.send_json_response(403, {"error": "Public registration is limited to Citizen accounts."})
+                return
+            user_id = uuid.uuid4().hex
+            created_at = datetime.now().astimezone().isoformat()
+            try:
+                with closing(security_connection()) as connection:
+                    with connection:
+                        connection.execute(
+                            """
+                            INSERT INTO users (id, email, display_name, password_hash, role, created_at)
+                            VALUES (?, ?, ?, ?, 'citizen', ?)
+                            """,
+                            (
+                                user_id,
+                                email,
+                                name,
+                                bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(rounds=12)),
+                                created_at,
+                            ),
+                        )
+            except sqlite3.IntegrityError:
+                self.send_json_response(409, {"error": "An account with that email already exists."})
+                return
+
+            session_token = secrets.token_urlsafe(32)
+            csrf_token = secret_digest("csrf:" + session_token)
+            with closing(security_connection()) as connection:
+                with connection:
+                    connection.execute(
+                        """
+                        INSERT INTO sessions (token_hash, user_id, csrf_hash, expires_at, created_at)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        (
+                            secret_digest(session_token),
+                            user_id,
+                            secret_digest(csrf_token),
+                            time.time() + SESSION_TTL_SECONDS,
+                            created_at,
+                        ),
+                    )
+            user = {
+                "id": user_id,
+                "email": email,
+                "display_name": name,
+                "role": "citizen",
+                "active": True,
+                "created_at": created_at,
+            }
+            write_audit_entry(user, "auth.register")
+            self.send_json_response(
+                201,
+                {"user": public_user(user), "csrf_token": csrf_token},
+                {"Set-Cookie": self.session_cookie_header(session_token, SESSION_TTL_SECONDS)},
+            )
+            return
+
+        if path == "/api/auth/logout":
+            user = self.require_user(csrf=True)
+            if not user:
+                return
+            with closing(security_connection()) as connection:
+                with connection:
+                    connection.execute(
+                        "DELETE FROM sessions WHERE token_hash = ?",
+                        (secret_digest(user["session_token"]),),
+                    )
+            write_audit_entry(user, "auth.logout")
+            self.send_json_response(
+                200,
+                {"ok": True},
+                {"Set-Cookie": self.session_cookie_header("", 0)},
+            )
+            return
+
+        if path == "/api/users":
+            user = self.require_user(roles=("admin",), csrf=True)
+            if not user:
+                return
+            name = payload.get("display_name")
+            password = payload.get("password")
+            role = payload.get("role")
+            try:
+                email = normalize_email(payload.get("email"))
+                name = validate_text(name, "Name", 100)
+                validate_password(password)
+                if role not in ("citizen", "employee", "admin"):
+                    raise ValueError("Role must be Citizen, Employee, or Admin.")
+            except ValueError as error:
+                self.send_json_response(400, {"error": str(error)})
+                return
+            user_id = uuid.uuid4().hex
+            created_at = datetime.now().astimezone().isoformat()
+            try:
+                with closing(security_connection()) as connection:
+                    with connection:
+                        connection.execute(
+                            """
+                            INSERT INTO users (id, email, display_name, password_hash, role, created_at)
+                            VALUES (?, ?, ?, ?, ?, ?)
+                            """,
+                            (
+                                user_id,
+                                email,
+                                name,
+                                bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(rounds=12)),
+                                role,
+                                created_at,
+                            ),
+                        )
+            except sqlite3.IntegrityError:
+                self.send_json_response(409, {"error": "An account with that email already exists."})
+                return
+            write_audit_entry(user, "user.create", {"target_user_id": user_id, "target_role": role})
+            self.send_json_response(
+                201,
+                {
+                    "user": {
+                        "id": user_id,
+                        "email": email,
+                        "display_name": name,
+                        "role": role,
+                        "active": True,
+                        "created_at": created_at,
+                    }
+                },
+            )
+            return
+
+        if path.startswith("/api/users/"):
+            user = self.require_user(roles=("admin",), csrf=True)
+            if not user:
+                return
+            target_id = urllib.parse.unquote(path.rsplit("/", 1)[-1])
+            if not re.fullmatch(r"[a-f0-9]{32}", target_id):
+                self.send_json_response(404, {"error": "User not found."})
+                return
+            with closing(security_connection()) as connection:
+                target = connection.execute(
+                    "SELECT id, email, display_name, role, active, created_at FROM users WHERE id = ?",
+                    (target_id,),
+                ).fetchone()
+            if not target:
+                self.send_json_response(404, {"error": "User not found."})
+                return
+            updates = {}
+            if "active" in payload:
+                if not isinstance(payload["active"], bool):
+                    self.send_json_response(400, {"error": "'active' must be a boolean."})
+                    return
+                updates["active"] = int(payload["active"])
+            if "role" in payload:
+                if payload["role"] not in ("citizen", "employee", "admin"):
+                    self.send_json_response(400, {"error": "Role must be Citizen, Employee, or Admin."})
+                    return
+                updates["role"] = payload["role"]
+            if not updates:
+                self.send_json_response(400, {"error": "Provide an active or role update."})
+                return
+            removes_admin = target["role"] == "admin" and (
+                updates.get("role", "admin") != "admin" or updates.get("active", 1) == 0
+            )
+            if removes_admin:
+                with closing(security_connection()) as connection:
+                    active_admin_count = connection.execute(
+                        "SELECT COUNT(*) FROM users WHERE role = 'admin' AND active = 1"
+                    ).fetchone()[0]
+                if active_admin_count <= 1:
+                    self.send_json_response(409, {"error": "The last active admin cannot be disabled or demoted."})
+                    return
+            assignments = ", ".join(f"{key} = ?" for key in updates)
+            with closing(security_connection()) as connection:
+                with connection:
+                    connection.execute(
+                        f"UPDATE users SET {assignments} WHERE id = ?",
+                        tuple(updates.values()) + (target_id,),
+                    )
+                    if updates.get("active") == 0:
+                        connection.execute("DELETE FROM sessions WHERE user_id = ?", (target_id,))
+            write_audit_entry(
+                user,
+                "user.update",
+                {"target_user_id": target_id, "changed_fields": sorted(updates.keys())},
+            )
+            with closing(security_connection()) as connection:
+                updated = connection.execute(
+                    "SELECT id, email, display_name, role, active, created_at FROM users WHERE id = ?",
+                    (target_id,),
+                ).fetchone()
+            self.send_json_response(200, {"user": public_user(updated)})
+            return
+
+        if path in ("/api/reports",) or path.startswith("/api/reports/"):
+            user = self.require_user(csrf=True)
+            if not user:
+                return
+        elif path.startswith("/api/alerts/"):
+            user = self.require_user(roles=("employee", "admin"), csrf=True)
+            if not user:
+                return
+        elif path == "/api/predict":
+            user = self.require_user(roles=("employee", "admin"), csrf=True)
+            if not user:
+                return
+
         if path == "/api/predict":
-            weather_mult = float(payload.get("weather_multiplier", 1.0))
+            weather_value = payload.get("weather_multiplier", 1.0)
+            if (
+                isinstance(weather_value, bool)
+                or not isinstance(weather_value, (int, float))
+                or not math.isfinite(weather_value)
+                or weather_value <= 0
+                or weather_value > 5
+            ):
+                self.send_json_response(400, {"error": "'weather_multiplier' must be a number greater than 0 and at most 5."})
+                return
+            weather_mult = float(weather_value)
             pothole = ml_bridge.predict(payload, task="pothole", weather_multiplier=weather_mult)
             landslide = ml_bridge.predict(payload, task="landslide", weather_multiplier=weather_mult)
             self.send_json_response(200, {
@@ -537,10 +1237,11 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         elif path == "/api/reports":
-            title = str(payload.get("title", "")).strip()
-            description = str(payload.get("description", "")).strip()
-            if not title or not description:
-                self.send_json_response(400, {"error": "Both 'title' and 'description' are required."})
+            try:
+                title = validate_text(payload.get("title"), "Title", 160)
+                description = validate_text(payload.get("description"), "Description", 3000)
+            except ValueError as error:
+                self.send_json_response(400, {"error": str(error)})
                 return
             try:
                 location = parse_report_location(payload)
@@ -552,7 +1253,15 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             photo_bytes = None
             detection = payload.get("photo_detection")
             detected_at = str(payload.get("detected_at", ""))[:40]
-            damage_type = str(payload.get("type", "Pothole / Road Damage"))[:80]
+            try:
+                damage_type = validate_text(
+                    payload.get("type", "Pothole / Road Damage"),
+                    "Damage type",
+                    80,
+                )
+            except ValueError as error:
+                self.send_json_response(400, {"error": str(error)})
+                return
             if auto_detected:
                 if not location:
                     self.send_json_response(400, {"error": "Automatic reports require GPS coordinates."})
@@ -587,50 +1296,99 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                             duplicate["location_accuracy_m"] = location["accuracy_m"]
                     try:
                         persist_automatic_report(duplicate)
+                        persist_user_report(duplicate)
                     except sqlite3.Error as error:
                         self.send_json_response(500, {"error": f"Could not update duplicate report: {error}"})
                         return
+                    write_audit_entry(user, "report.duplicate_detected", {"report_id": duplicate["id"]})
+                    if user["role"] == "citizen" and duplicate.get("owner_user_id") != user["id"]:
+                        duplicate_result = {
+                            "id": duplicate["id"],
+                            "title": "Possible duplicate detected",
+                            "type": damage_type,
+                            "status": duplicate.get("status", "Active"),
+                            "reported_date": detected_at,
+                        }
+                    else:
+                        duplicate_result = duplicate
                     self.send_json_response(200, {
                         "duplicate": True,
-                        "report": duplicate,
+                        "report": duplicate_result,
                     })
                     return
 
             seg_id = payload.get("road_segment_id", "SEG-JK-001")
-            linked = next((s for s in IN_MEMORY_STORE["segments"] if s["id"] == seg_id), IN_MEMORY_STORE["segments"][0])
+            linked = next((s for s in IN_MEMORY_STORE["segments"] if s["id"] == seg_id), None)
+            if not linked and not auto_detected:
+                self.send_json_response(400, {"error": "Select a valid monitored road segment."})
+                return
+            linked = linked or IN_MEMORY_STORE["segments"][0]
             if auto_detected and location:
                 linked, _ = find_nearest_segment(location["latitude"], location["longitude"])
-            is_repeat = bool(payload.get("is_repeat_damage", False))
+            try:
+                district = linked["district"] if auto_detected else validate_text(
+                    payload.get("district", linked["district"]),
+                    "District",
+                    80,
+                )
+                area_name = validate_text(
+                    payload.get("area_name", f"{linked.get('short_name', linked['name'])}, {district}"),
+                    "Area name",
+                    160,
+                    required=False,
+                ) or f"{linked.get('short_name', linked['name'])}, {district}"
+                chainage = validate_text(
+                    payload.get("chainage", "Reported Location"),
+                    "Chainage",
+                    120,
+                    required=False,
+                ) or "Reported Location"
+            except ValueError as error:
+                self.send_json_response(400, {"error": str(error)})
+                return
+            allowed_districts = {segment["district"] for segment in IN_MEMORY_STORE["segments"]}
+            if district not in allowed_districts:
+                self.send_json_response(400, {"error": "Select a valid monitored district."})
+                return
+            raw_severity = payload.get("severity", "Moderate")
+            if not isinstance(raw_severity, str):
+                self.send_json_response(400, {"error": "Severity must be Low, Moderate, or High."})
+                return
+            severity = raw_severity.title()
+            if severity not in ("Low", "Moderate", "High"):
+                self.send_json_response(400, {"error": "Severity must be Low, Moderate, or High."})
+                return
+            is_repeat = payload.get("is_repeat_damage", False)
+            if not isinstance(is_repeat, bool):
+                self.send_json_response(400, {"error": "'is_repeat_damage' must be a boolean."})
+                return
 
             ticket_id = (
                 f"JK-AUTO-{uuid.uuid4().hex[:10].upper()}"
                 if auto_detected
-                else str(payload.get("id", "")).strip()
-                or f"JK-PWD-2026-{1051 + len(IN_MEMORY_STORE['citizen_reports'])}"
+                else f"JK-PWD-{datetime.now().year}-{uuid.uuid4().hex[:8].upper()}"
             )
-            assigned_to = (
-                f"{linked['district']} R&B Divisional Unit"
-                if auto_detected
-                else str(payload.get("assigned_to", f"{linked['district']} R&B Divisional Unit"))[:120]
-            )
+            assigned_to = f"{district} R&B Divisional Unit"
             report = {
                 "id": ticket_id,
                 "title": title,
                 "type": damage_type,
-                "district": linked["district"] if auto_detected else payload.get("district", linked["district"]),
+                "district": district,
                 "road_segment_id": linked["id"],
                 "road_name": linked["name"],
-                "area_name": str(payload.get("area_name", f"{linked.get('short_name', linked['name'])}, {linked['district']}"))[:160],
-                "chainage": payload.get("chainage", "Reported Location"),
+                "area_name": area_name,
+                "chainage": chainage,
                 "coordinates": location["coordinates"] if location else None,
                 "latitude": location["latitude"] if location else None,
                 "longitude": location["longitude"] if location else None,
                 "location_accuracy_m": location["accuracy_m"] if location else None,
                 "location_captured_at": location["captured_at"] if location else None,
-                "severity": payload.get("severity", "Moderate"),
+                "severity": severity,
                 "status": "Active",
                 "reported_date": detected_at if auto_detected else datetime.now().isoformat(),
-                "citizen_name": str(payload.get("citizen_name", "")).strip() or "Anonymous Citizen",
+                "citizen_name": user["display_name"],
+                "reporter_email": user["email"],
+                "owner_user_id": user["id"],
                 "description": description,
                 "is_repeat_damage": is_repeat,
                 "upvotes": 1,
@@ -669,10 +1427,17 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             if auto_detected:
                 try:
                     persist_automatic_report(report)
+                    persist_user_report(report)
                 except sqlite3.Error as error:
                     if report.get("photo_url"):
                         (REPORT_PHOTO_DIR / Path(report["photo_url"]).name).unlink(missing_ok=True)
                     self.send_json_response(500, {"error": f"Could not save automatic report: {error}"})
+                    return
+            else:
+                try:
+                    persist_user_report(report)
+                except sqlite3.Error as error:
+                    self.send_json_response(500, {"error": "Could not save report. Please retry."})
                     return
             IN_MEMORY_STORE["citizen_reports"].insert(0, report)
             linked["previous_pothole_reports_count"] = linked.get("previous_pothole_reports_count", 0) + 1
@@ -681,6 +1446,7 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 linked["is_recurrence_hotspot"] = True
 
             updated_pothole = ml_bridge.predict(linked, task="pothole")
+            write_audit_entry(user, "report.create", {"report_id": report["id"], "auto_detected": auto_detected})
             self.send_json_response(201, {
                 "report": report,
                 "updated_segment_risk": {
@@ -695,10 +1461,21 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             report_id = path.split("/")[3]
             report = next((r for r in IN_MEMORY_STORE["citizen_reports"] if r["id"] == report_id), None)
             if not report:
-                self.send_json_response(404, {"error": f"Report not found: {report_id}"})
+                self.send_json_response(404, {"error": "Report not found."})
+                return
+            if user["role"] == "citizen" and report.get("owner_user_id") != user["id"]:
+                self.send_json_response(403, {"error": "You are not authorized to update this report."})
                 return
             report["upvotes"] = report.get("upvotes", 0) + 1
-            self.send_json_response(200, {"report": report})
+            persist_user_report(report)
+            write_audit_entry(user, "report.upvote", {"report_id": report_id})
+            response_report = report
+            if user["role"] == "citizen":
+                response_report = {
+                    key: value for key, value in report.items()
+                    if key not in ("owner_user_id", "reporter_email")
+                }
+            self.send_json_response(200, {"report": response_report})
             return
 
         elif path.startswith("/api/alerts/") and path.endswith("/acknowledge"):
@@ -708,7 +1485,8 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_json_response(404, {"error": f"Alert not found: {alert_id}"})
                 return
             alert["status"] = "Under Review"
-            alert["acknowledged_by"] = payload.get("acknowledged_by") or f"Admin ACK ({datetime.now().strftime('%H:%M')})"
+            alert["acknowledged_by"] = user["display_name"]
+            write_audit_entry(user, "alert.acknowledge", {"alert_id": alert_id})
             self.send_json_response(200, {"alert": alert})
             return
 
@@ -718,19 +1496,34 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             if not alert:
                 self.send_json_response(404, {"error": f"Alert not found: {alert_id}"})
                 return
+            try:
+                resolution_notes = validate_text(
+                    payload.get("resolution_notes", ""),
+                    "Resolution notes",
+                    1000,
+                    required=False,
+                )
+            except ValueError as error:
+                self.send_json_response(400, {"error": str(error)})
+                return
             alert["status"] = "Resolved"
             alert["resolved_at"] = datetime.now().isoformat()
-            alert["resolution_notes"] = payload.get("resolution_notes") or "Remediation completed by district road maintenance team."
+            alert["resolution_notes"] = resolution_notes or "Remediation completed by district road maintenance team."
+            write_audit_entry(user, "alert.resolve", {"alert_id": alert_id})
             self.send_json_response(200, {"alert": alert})
             return
 
         self.send_json_response(404, {"error": f"Unknown endpoint: {path}"})
 
-    def send_json_response(self, status_code, data):
+    def send_json_response(self, status_code, data, headers=None):
         self.send_response(status_code)
         self.send_header('Content-Type', 'application/json')
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        for header_name, header_value in (headers or {}).items():
+            self.send_header(header_name, header_value)
         self.end_headers()
-        self.wfile.write(json.dumps(data, indent=2).encode('utf-8'))
+        self.wfile.write(body)
 
 def cleanup_pycache(root_dir: Path):
     """Remove any Python __pycache__ directories or .pyc files inside the workspace."""

@@ -49,13 +49,60 @@ function getStatusBadgeClass(status) {
   return 'bg-emerald-100 text-emerald-800';
 }
 
+async function civicApiFetch(url, options = {}) {
+  const headers = new Headers(options.headers || {});
+  const method = (options.method || 'GET').toUpperCase();
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && window.CIVIC_CSRF_TOKEN) {
+    headers.set('X-CSRF-Token', window.CIVIC_CSRF_TOKEN);
+  }
+  const response = await fetch(url, {
+    ...options,
+    headers,
+    credentials: 'same-origin'
+  });
+  if (response.status === 401) {
+    const next = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
+    window.location.href = `login.html?next=${next}`;
+  }
+  return response;
+}
+
+function addAccountControls() {
+  const header = document.querySelector('header > .max-w-7xl');
+  const user = window.CIVIC_AUTH_USER;
+  if (!header || !user || document.getElementById('civic-account-controls')) return;
+  const controls = document.createElement('div');
+  controls.id = 'civic-account-controls';
+  controls.className = 'flex items-center justify-end gap-3 px-4 py-2 text-xs text-white';
+  const roleLabel = user.role === 'employee' ? 'Employee / Engineer' : user.role;
+  controls.innerHTML = `
+    <span>${escapeHtml(user.display_name)} · ${escapeHtml(roleLabel)}</span>
+    ${user.role === 'admin' ? '<a href="admin.html" class="font-semibold text-blue-200 hover:text-white">Admin console</a>' : ''}
+    <button id="civic-logout" type="button" class="rounded-md border border-white/30 px-2.5 py-1.5 font-semibold hover:bg-white/10">Sign out</button>
+  `;
+  header.appendChild(controls);
+  document.getElementById('civic-logout').addEventListener('click', async () => {
+    const response = await civicApiFetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
+    });
+    if (response.ok) window.location.href = 'login.html';
+  });
+}
+
 function syncPostToApi(endpoint, payload = {}) {
   if (!window.location.protocol.startsWith('http')) return;
-  fetch(endpoint, {
+  civicApiFetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
-  }).catch(() => {});
+  }).then(async response => {
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(result.error || `Request failed (${response.status}).`);
+    }
+  }).catch(error => alertToast(error.message || 'The action could not be saved.'));
 }
 
 function renderFactorBarsHtml(factors, theme) {
@@ -80,8 +127,29 @@ function renderFactorBarsHtml(factors, theme) {
   `).join('');
 }
 
-// Initialize when DOM is ready
-document.addEventListener('DOMContentLoaded', () => {
+// Initialize only after the backend has verified the current session.
+document.addEventListener('DOMContentLoaded', async () => {
+  let authResponse;
+  try {
+    authResponse = await fetch('/api/auth/me', { credentials: 'same-origin' });
+  } catch (error) {
+    document.body.innerHTML = '<main class="p-8 text-center text-slate-700">CivicPulse could not connect to the server. Please retry.</main>';
+    return;
+  }
+  if (authResponse.status === 401) {
+    const next = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
+    window.location.replace(`login.html?next=${next}`);
+    return;
+  }
+  if (!authResponse.ok) {
+    document.body.innerHTML = '<main class="p-8 text-center text-slate-700">Your session could not be verified. Please sign in again.</main>';
+    return;
+  }
+  const authData = await authResponse.json();
+  window.CIVIC_AUTH_USER = authData.user;
+  window.CIVIC_CSRF_TOKEN = authData.csrf_token;
+  addAccountControls();
+
   riskEngine = new CivicRiskEngine();
   
   initNavigation();
@@ -754,7 +822,7 @@ function updateMapLayers(shouldZoomToMatch = false) {
           <p class="text-slate-500 text-[11px]">${escapeHtml(report.description)}</p>
           ${report.photo_url ? `<img src="${escapeHtml(report.photo_url)}" alt="Road damage report photo" loading="lazy" class="mt-1 max-h-32 w-full rounded border border-slate-200 object-cover">` : ''}
           ${formatReportCoordinates(report) ? `<div class="text-[10px] text-blue-700">GPS: ${escapeHtml(formatReportCoordinates(report))}</div>` : ''}
-          <div class="text-[10px] text-slate-400">Reported by: ${escapeHtml(report.citizen_name)}</div>
+          <div class="text-[10px] text-slate-400">Reported by: ${escapeHtml(report.citizen_name)}${report.reporter_email ? ` · ${escapeHtml(report.reporter_email)}` : ''}</div>
           <div class="pt-1">
             <button onclick="selectSegmentForQuickPanel('${escapeHtml(report.road_segment_id)}')" class="w-full bg-blue-50 text-blue-700 border border-blue-200 font-semibold py-1 rounded text-[11px] hover:bg-blue-100">
               Inspect Linked Highway Corridor
@@ -1461,7 +1529,7 @@ function renderCitizenFeed() {
             ${formatReportCoordinates(report) ? `GPS: ${escapeHtml(formatReportCoordinates(report))}` : 'GPS coordinates unavailable'}
           </div>
           <div class="flex items-center gap-4 text-slate-400 text-[11px] pt-1 flex-wrap">
-            <span>Reported by: <strong class="text-slate-700">${escapeHtml(report.citizen_name)}</strong></span>
+            <span>Reported by: <strong class="text-slate-700">${escapeHtml(report.citizen_name)}</strong>${report.reporter_email ? ` (${escapeHtml(report.reporter_email)})` : ''}</span>
             <span>&bull;</span>
             <span>Assigned: <strong class="text-slate-700">${escapeHtml(report.assigned_to || 'PWD Sub-Division')}</strong></span>
             ${report.is_repeat_damage ? '<span class="text-red-600 font-bold">⚠️ Repeat Damage</span>' : ''}
@@ -1488,7 +1556,7 @@ async function loadBackendReports() {
   if (!window.location.protocol.startsWith('http')) return;
   if (!document.getElementById('citizen-reports-feed') && !document.getElementById('unified-map')) return;
   try {
-    const response = await fetch('/api/reports');
+    const response = await civicApiFetch('/api/reports');
     if (!response.ok) throw new Error(`Report API returned ${response.status}.`);
     const data = await response.json();
     if (!Array.isArray(data.reports)) throw new Error('Report API returned an invalid report list.');
@@ -1507,9 +1575,16 @@ async function loadBackendReports() {
         }
       }
     });
+    recentSubmittedTickets.splice(
+      0,
+      recentSubmittedTickets.length,
+      ...data.reports.slice(0, 3).map(report => report.id)
+    );
+    renderRecentSubmittedTickets();
     if (!changed) return;
     renderCitizenFeed();
     updateMapLayers();
+    updateHeroKpis();
   } catch (error) {
     console.error('Could not load synchronized citizen reports:', error);
   }
@@ -1600,14 +1675,18 @@ function viewTicketDirect(ticketId) {
 
 function renderRecentSubmittedTickets() {
   const strip = document.getElementById('recent-tickets-strip');
+  const label = document.getElementById('recent-tickets-label');
   if (!strip) return;
   if (recentSubmittedTickets.length === 0) {
     strip.innerHTML = '';
+    if (label) label.hidden = true;
     return;
   }
+  if (label) {
+    label.textContent = window.CIVIC_AUTH_USER?.role === 'citizen' ? 'Your recent tickets:' : 'Recent reports:';
+    label.hidden = false;
+  }
   strip.innerHTML = `
-    <span class="text-slate-400">|</span>
-    <span class="text-emerald-700 font-semibold">Yours:</span>
     ${recentSubmittedTickets.map(id => `
       <button type="button" onclick="viewTicketDirect('${id}')" class="px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-mono text-[11px] font-bold transition">${id}</button>
     `).join('')}
@@ -2458,7 +2537,7 @@ async function scanAutomaticRoadFrame() {
       photo_data_url: photoDataUrl,
       photo_detection: detection
     };
-    const response = await fetch('/api/reports', {
+    const response = await civicApiFetch('/api/reports', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(reportPayload)
@@ -2467,15 +2546,17 @@ async function scanAutomaticRoadFrame() {
     if (!response.ok) throw new Error(result.error || `Automatic report failed (${response.status}).`);
 
     const savedReport = result.report;
-    const existingIndex = window.CIVIC_DATA.citizen_reports.findIndex(report => report.id === savedReport.id);
-    if (existingIndex >= 0) {
-      window.CIVIC_DATA.citizen_reports[existingIndex] = savedReport;
-    } else {
-      window.CIVIC_DATA.citizen_reports.unshift(savedReport);
+    if (!result.duplicate || window.CIVIC_AUTH_USER.role !== 'citizen') {
+      const existingIndex = window.CIVIC_DATA.citizen_reports.findIndex(report => report.id === savedReport.id);
+      if (existingIndex >= 0) {
+        window.CIVIC_DATA.citizen_reports[existingIndex] = savedReport;
+      } else {
+        window.CIVIC_DATA.citizen_reports.unshift(savedReport);
+      }
     }
     automaticRoadMonitor.detections += 1;
     const outcome = result.duplicate ? 'Matched duplicate and added a sighting to' : 'Auto-submitted';
-    setRoadMonitorMessage(`${outcome} ${savedReport.id} · ${savedReport.area_name} · ${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)} · ${detectedAt}`);
+    setRoadMonitorMessage(`${outcome} ${savedReport.id}${savedReport.area_name ? ` · ${savedReport.area_name}` : ''} · ${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)} · ${detectedAt}`);
     renderCitizenFeed();
     updateMapLayers();
   } catch (error) {
@@ -2502,7 +2583,7 @@ async function handleReportSubmit(e) {
     const desc = document.getElementById('report-desc').value.trim();
     const isRepeat = document.getElementById('report-repeat').checked;
     const linkedSegment = window.CIVIC_DATA.segments.find(s => s.id === segmentId) || window.CIVIC_DATA.segments[0];
-    const newTicketId = `JK-PWD-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+    let newTicketId = `JK-PWD-2026-${Math.floor(1000 + Math.random() * 9000)}`;
     const location = pendingReportLocation;
     const coordinates = location ? [location.latitude, location.longitude] : null;
     const photoLocation = reportPhotoMeta && location ? { ...location } : null;
@@ -2536,7 +2617,7 @@ async function handleReportSubmit(e) {
     };
 
     if (window.location.protocol.startsWith('http')) {
-      const response = await fetch('/api/reports', {
+      const response = await civicApiFetch('/api/reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newReport)
@@ -2544,6 +2625,7 @@ async function handleReportSubmit(e) {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || `Report request failed (${response.status}).`);
       Object.assign(newReport, result.report);
+      newTicketId = newReport.id;
     }
 
     window.CIVIC_DATA.citizen_reports.unshift(newReport);

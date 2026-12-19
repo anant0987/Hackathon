@@ -33,7 +33,7 @@
 
   <header class="bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white border-b border-slate-800 shadow-lg">
     <div class="max-w-7xl mx-auto w-full px-4 py-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-4">
-      <a href="map.html" class="flex items-center gap-3 min-w-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-300">
+      <a href="login.html" class="flex items-center gap-3 min-w-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-300">
         <img src="images/civicpulse-logo-mark.png" alt="CivicPulse logo" class="w-11 h-11 object-contain rounded-xl bg-white border border-white/50 shrink-0">
         <span class="min-w-0">
           <span class="block text-[10px] font-semibold text-slate-300 tracking-wider uppercase">Government of Jammu &amp; Kashmir</span>
@@ -85,68 +85,67 @@
         </div>
         <p class="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">CivicPulse J&amp;K</p>
         <h2 id="login-title" class="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">Sign in</h2>
-        <p class="mt-2 text-sm leading-6 text-slate-600">Choose a demo role to preview the appropriate portal flow.</p>
+        <p class="mt-2 text-sm leading-6 text-slate-600">Sign in to report road damage and access your authorized CivicPulse services.</p>
       </div>
 
-      <div class="login-demo-notice mb-6 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-5 text-amber-950" role="note">
-        <span class="font-bold">Demo prototype:</span> This page does not authenticate users. Credentials are not checked, stored, or sent, and all destination pages remain public.
+      <div class="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-3.5 text-xs leading-5 text-blue-950" role="note">
+        <span class="font-bold">Secure access:</span> Your account role is verified by the CivicPulse server. Employees and administrators are provisioned by an administrator.
       </div>
 
       <div class="mb-5">
-        <p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-600">I am a</p>
-        <div class="grid grid-cols-2 gap-2" role="group" aria-label="Choose demo access type">
+        <p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-600">Account type (verified by server)</p>
+        <div class="grid grid-cols-3 gap-2" role="group" aria-label="Select your account type">
           <button type="button" class="login-role-btn is-active" data-login-role="citizen" aria-pressed="true">
             <i data-lucide="user-round" class="w-4 h-4"></i><span>Citizen</span>
           </button>
           <button type="button" class="login-role-btn" data-login-role="staff" aria-pressed="false">
-            <i data-lucide="building-2" class="w-4 h-4"></i><span>Department staff</span>
+            <i data-lucide="building-2" class="w-4 h-4"></i><span>Employee</span>
+          </button>
+          <button type="button" class="login-role-btn" data-login-role="admin" aria-pressed="false">
+            <i data-lucide="shield" class="w-4 h-4"></i><span>Admin</span>
           </button>
         </div>
       </div>
 
       <form id="demo-login-form" class="space-y-4" novalidate>
+        <div id="register-name-field" hidden>
+          <label for="register-name" class="mb-1.5 block text-sm font-semibold text-slate-800">Full name</label>
+          <input id="register-name" name="display_name" type="text" autocomplete="name" maxlength="100" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-3 text-sm text-slate-900">
+        </div>
         <div>
-          <label id="login-identifier-label" for="login-identifier" class="mb-1.5 block text-sm font-semibold text-slate-800">Email or phone</label>
-          <input id="login-identifier" name="identifier" type="text" inputmode="email" autocomplete="username" maxlength="120" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-3 text-sm text-slate-900 placeholder:text-slate-400" placeholder="name@example.com">
+          <label id="login-identifier-label" for="login-identifier" class="mb-1.5 block text-sm font-semibold text-slate-800">Email address</label>
+          <input id="login-identifier" name="email" type="email" inputmode="email" autocomplete="username" maxlength="254" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-3 text-sm text-slate-900 placeholder:text-slate-400" placeholder="name@example.com">
         </div>
         <div>
           <div class="mb-1.5 flex items-center justify-between gap-3">
             <label for="login-password" class="text-sm font-semibold text-slate-800">Password</label>
-            <span class="text-xs text-slate-500">Demo only</span>
+            <span id="password-hint" class="text-xs text-slate-500">Use your account password</span>
           </div>
           <div class="relative">
-            <input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="128" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-3 pr-12 text-sm text-slate-900 placeholder:text-slate-400" placeholder="Enter any demo password">
+            <input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="72" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-3 pr-12 text-sm text-slate-900 placeholder:text-slate-400" placeholder="Enter your password">
             <button type="button" id="toggle-password" class="absolute inset-y-0 right-0 inline-flex w-12 items-center justify-center rounded-r-xl text-slate-500 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600" aria-label="Show password" aria-pressed="false">
               <i data-lucide="eye" class="w-4 h-4"></i>
             </button>
           </div>
         </div>
 
-        <button type="submit" class="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white shadow-md shadow-blue-900/15 hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
-          Preview sign-in flow <i data-lucide="arrow-right" class="ml-1 inline-block h-4 w-4 align-[-3px]"></i>
+        <button id="auth-submit" type="submit" class="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white shadow-md shadow-blue-900/15 hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+          Sign in <i data-lucide="arrow-right" class="ml-1 inline-block h-4 w-4 align-[-3px]"></i>
         </button>
       </form>
 
-      <div id="login-result" class="mt-5 rounded-xl border border-blue-200 bg-blue-50 p-4" role="status" aria-live="polite" hidden>
-        <p class="text-sm font-bold text-blue-950">Demo preview ready</p>
-        <p class="mt-1 text-xs leading-5 text-blue-900">No account was verified. Continue to the public page for this demo role.</p>
-        <a id="login-destination" href="citizen.html" class="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800">
-          Continue to Citizen Portal <i data-lucide="arrow-right" class="w-4 h-4"></i>
-        </a>
-      </div>
+      <p id="login-error" class="mt-4 text-sm font-semibold text-rose-700" role="alert" hidden></p>
 
       <div class="mt-6 border-t border-slate-100 pt-5 text-center">
-        <p class="text-xs text-slate-600">Just looking around?</p>
-        <a href="map.html" class="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:text-blue-900 hover:underline">
-          Continue without signing in <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
-        </a>
+        <p id="auth-mode-prompt" class="text-xs text-slate-600">New to CivicPulse?</p>
+        <button id="toggle-auth-mode" type="button" class="mt-2 text-sm font-semibold text-blue-700 hover:text-blue-900 hover:underline">Create a Citizen account</button>
       </div>
     </section>
   </main>
 
   <footer class="border-t border-slate-200 bg-white/80 px-4 py-5 text-center text-xs text-slate-500">
     <p class="font-semibold text-slate-700">CivicPulse J&amp;K · Government of Jammu &amp; Kashmir</p>
-    <p class="mt-1">Demo access only. This prototype does not provide account authentication.</p>
+    <p class="mt-1">Access is protected by account authentication and role-based permissions.</p>
   </footer>
 
   <script src="js/i18n.js"></script>

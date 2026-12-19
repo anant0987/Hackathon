@@ -162,7 +162,7 @@
         <search>
           <form onsubmit="event.preventDefault(); searchTicket();" class="flex flex-col sm:flex-row gap-2.5 max-w-xl">
             <label for="ticket-search-input" class="sr-only">Ticket Reference ID</label>
-            <input type="search" id="ticket-search-input" name="ticket_id" placeholder="e.g. JK-PWD-2026-1042" value="JK-PWD-2026-1042" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" class="flex-1 bg-slate-50 border border-slate-300 text-xs sm:text-sm rounded-lg px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <input type="search" id="ticket-search-input" name="ticket_id" placeholder="Enter your ticket reference" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" class="flex-1 bg-slate-50 border border-slate-300 text-xs sm:text-sm rounded-lg px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
             <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-lg transition flex items-center justify-center gap-1.5">
               <i data-lucide="search" class="w-3.5 h-3.5"></i>
               <span>Track Status</span>
@@ -170,12 +170,9 @@
           </form>
         </search>
 
-        <!-- Quick Sample & Recent Tickets -->
+        <!-- Recent Tickets -->
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          <span class="text-slate-500 font-medium">Quick lookup:</span>
-          <button type="button" onclick="viewTicketDirect('JK-PWD-2026-1042')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono text-[11px] transition">JK-PWD-2026-1042</button>
-          <button type="button" onclick="viewTicketDirect('JK-PWD-2026-1043')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono text-[11px] transition">JK-PWD-2026-1043</button>
-          <button type="button" onclick="viewTicketDirect('JK-PWD-2026-1050')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono text-[11px] transition">JK-PWD-2026-1050</button>
+          <span id="recent-tickets-label" class="text-slate-500 font-medium" hidden></span>
           <span id="recent-tickets-strip" class="flex flex-wrap items-center gap-1.5"></span>
         </div>
 
