@@ -38,8 +38,15 @@ class TestServerEndpoints(unittest.TestCase):
         self.assertIn("LANDSLIDE", content.upper())
         self.assertIn("DEMO PROTOTYPE", content)
 
+    def test_root_redirects_to_demo_login(self):
+        req = urllib.request.urlopen(f"{SERVER_BASE}/", timeout=5)
+        self.assertEqual(req.getcode(), 200)
+        self.assertTrue(req.geturl().endswith("/login.html"))
+        content = req.read().decode("utf-8")
+        self.assertIn("This page does not authenticate users.", content)
+
     def test_static_js_assets(self):
-        for script in ["data.js", "riskEngine.js", "app.js"]:
+        for script in ["data.js", "riskEngine.js", "app.js", "login.js"]:
             req = urllib.request.urlopen(f"{SERVER_BASE}/js/{script}", timeout=5)
             self.assertEqual(req.getcode(), 200, f"Failed to fetch {script}")
 

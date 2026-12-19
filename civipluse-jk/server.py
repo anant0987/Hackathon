@@ -101,6 +101,12 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
         query = urllib.parse.parse_qs(parsed_url.query)
         weather_mult = get_weather_multiplier(query)
 
+        if path == "/":
+            self.send_response(302)
+            self.send_header("Location", "/login.html")
+            self.end_headers()
+            return
+
         if path == "/api/health":
             self.send_json_response(200, {
                 "status": "online",

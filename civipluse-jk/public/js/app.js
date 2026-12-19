@@ -9,13 +9,17 @@ let incidentMarkers = [];
 let hotspotCircles = [];
 let currentSelectedSegmentId = "SEG-JK-001";
 let activeAlertFilter = "all";
-let weatherMultiplier = 1.0; // 1.0 = Monsoon Window, 0.5 = Dry Season
+let weatherMultiplier = 1.0; // Fixed monsoon scenario
 let landslideChartInstance = null;
 let modalRainfallChartInstance = null;
 let pendingReportCoordinates = null;
 let reportPhotoUrl = null;
 let reportPhotoDetection = null;
+let reportPhotoMeta = null;
 let reportCameraStream = null;
+let journeyRouteLayer = null;
+let journeyStartMarker = null;
+let journeyEndMarker = null;
 const recentSubmittedTickets = [];
 
 function escapeHtml(value) {
@@ -69,7 +73,6 @@ document.addEventListener('DOMContentLoaded', () => {
   riskEngine = new CivicRiskEngine();
   
   initNavigation();
-  initWeatherScenario();
   initRoadDamageDetection();
   initDialogLightDismissFallback();
   populateCorridorQuickJump();
@@ -122,13 +125,26 @@ function goToTicketTracker() {
 // ==========================================
 function initNavigation() {
   window.switchTab = function(tabId) {
+    const pageByTab = {
+      'unified-map': 'map.html',
+      'pothole-prediction': 'potholes.html',
+      'landslide-risk': 'landslide.html',
+      'warning-centre': 'warnings.html',
+      'citizen-portal': 'citizen.html',
+      'model-arch': 'architecture.html'
+    };
+    const targetContent = document.getElementById(`tab-content-${tabId}`);
+    if (!targetContent && pageByTab[tabId]) {
+      window.location.href = pageByTab[tabId];
+      return;
+    }
+
     document.querySelectorAll('.tab-pane').forEach(el => el.classList.add('hidden'));
     document.querySelectorAll('.nav-tab-btn').forEach(btn => {
       btn.classList.remove('bg-blue-600', 'text-white', 'shadow-sm');
       btn.classList.add('text-slate-300');
     });
 
-    const targetContent = document.getElementById(`tab-content-${tabId}`);
     const targetNav = document.getElementById(`nav-${tabId}`);
     if (targetContent) targetContent.classList.remove('hidden');
     if (targetNav) {
@@ -150,35 +166,6 @@ function initNavigation() {
 
     if (window.lucide) window.lucide.createIcons();
   };
-}
-
-// ==========================================
-// WEATHER SCENARIO SIMULATOR
-// ==========================================
-function initWeatherScenario() {
-  const scenarioSelect = document.getElementById('weather-scenario-select');
-  if (scenarioSelect) {
-    scenarioSelect.addEventListener('change', (e) => {
-      const mode = e.target.value;
-      if (mode === 'dry') {
-        weatherMultiplier = 0.45;
-      } else {
-        weatherMultiplier = 1.0;
-      }
-
-      // Recompute and update all views dynamically
-      updateMapLayers();
-      renderPotholeTable();
-      renderHotspotsList();
-      renderLandslideCorridors();
-      updateLandslideChart();
-      selectSegmentForQuickPanel(currentSelectedSegmentId);
-      updateAlertTicker();
-      updateHeroKpis();
-
-      if (window.lucide) window.lucide.createIcons();
-    });
-  }
 }
 
 // ==========================================
@@ -318,6 +305,134 @@ function findNearestLocalCorridor(lat, lon) {
     }
   });
   return nearest;
+}
+
+async function geocodeJourneyPlace(query) {
+  if (window.location.protocol.startsWith('http')) {
+    const resp = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`);
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data.results?.length) return data.results[0];
+    }
+  }
+
+  const normalized = query.trim().toLowerCase();
+  const match = window.CIVIC_DATA.segments.find(s =>
+    `${s.name} ${s.short_name} ${s.district} ${s.highway}`.toLowerCase().includes(normalized)
+  );
+  return match ? {
+    display_name: `${match.name} (${match.district}, J&K)`,
+    lat: match.center[0],
+    lon: match.center[1],
+    nearest_corridor_id: match.id,
+    nearest_corridor_name: match.short_name
+  } : null;
+}
+
+async function planJourney() {
+  const startInput = document.getElementById('journey-start-input');
+  const endInput = document.getElementById('journey-end-input');
+  const button = document.getElementById('plan-journey-button');
+  const summary = document.getElementById('journey-route-summary');
+  const startQuery = startInput?.value.trim();
+  const endQuery = endInput?.value.trim();
+
+  if (!startQuery || !endQuery || !unifiedMap) {
+    alertToast('Enter both a starting point and an ending point.');
+    return;
+  }
+
+  if (button) {
+    button.disabled = true;
+    button.innerHTML = '<span>Planning...</span>';
+  }
+
+  try {
+    const [start, end] = await Promise.all([
+      geocodeJourneyPlace(startQuery),
+      geocodeJourneyPlace(endQuery)
+    ]);
+
+    if (!start || !end) {
+      alertToast('Could not find one or both journey locations. Try a J&K town or highway.');
+      return;
+    }
+
+    const routeResp = await fetch(
+      `https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${end.lon},${end.lat}?overview=full&geometries=geojson&steps=false`
+    );
+    if (!routeResp.ok) throw new Error('Route service unavailable');
+    const routeData = await routeResp.json();
+    const route = routeData?.routes?.[0];
+    if (!route?.geometry) throw new Error('No route found');
+
+    clearJourneyLayers();
+
+    const routeCoordinates = route.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+    journeyRouteLayer = L.polyline(routeCoordinates, {
+      color: '#2563eb',
+      weight: 6,
+      opacity: 0.85
+    }).addTo(unifiedMap);
+
+    journeyStartMarker = L.marker([start.lat, start.lon], {
+      title: `Starting point: ${start.display_name}`
+    }).addTo(unifiedMap).bindPopup(`<strong>Start</strong><br>${escapeHtml(start.display_name)}`);
+    journeyEndMarker = L.marker([end.lat, end.lon], {
+      title: `Ending point: ${end.display_name}`
+    }).addTo(unifiedMap).bindPopup(`<strong>End</strong><br>${escapeHtml(end.display_name)}`);
+
+    unifiedMap.fitBounds(journeyRouteLayer.getBounds(), { padding: [40, 40], maxZoom: 12 });
+
+    const distanceKm = route.distance / 1000;
+    const durationMinutes = Math.round(route.duration / 60);
+    const hours = Math.floor(durationMinutes / 60);
+    const minutes = durationMinutes % 60;
+    const durationText = hours > 0 ? `${hours} hr ${minutes} min` : `${minutes} min`;
+
+    summary.classList.remove('hidden');
+    summary.innerHTML = `
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <strong>Journey route:</strong>
+          ${escapeHtml(start.display_name)} <span aria-hidden="true">&rarr;</span> ${escapeHtml(end.display_name)}
+        </div>
+        <div class="font-bold whitespace-nowrap">${distanceKm.toFixed(1)} km &bull; approx. ${durationText}</div>
+      </div>
+    `;
+    alertToast(`Route planned: ${distanceKm.toFixed(1)} km, about ${durationText}.`);
+  } catch (_) {
+    alertToast('Unable to plan this journey. Check the locations or internet connection.');
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.innerHTML = '<i data-lucide="route" class="w-4 h-4"></i><span>Plan Journey</span>';
+      if (window.lucide) window.lucide.createIcons();
+    }
+  }
+}
+
+function clearJourneyLayers() {
+  if (journeyRouteLayer) unifiedMap.removeLayer(journeyRouteLayer);
+  if (journeyStartMarker) unifiedMap.removeLayer(journeyStartMarker);
+  if (journeyEndMarker) unifiedMap.removeLayer(journeyEndMarker);
+  journeyRouteLayer = null;
+  journeyStartMarker = null;
+  journeyEndMarker = null;
+}
+
+function clearJourney() {
+  clearJourneyLayers();
+  const startInput = document.getElementById('journey-start-input');
+  const endInput = document.getElementById('journey-end-input');
+  const summary = document.getElementById('journey-route-summary');
+  if (startInput) startInput.value = '';
+  if (endInput) endInput.value = '';
+  if (summary) {
+    summary.innerHTML = '';
+    summary.classList.add('hidden');
+  }
+  fitAllCorridorsOnMap();
 }
 
 async function searchMapPlace() {
@@ -1650,6 +1765,11 @@ function showRoadDamagePhoto(file) {
   }
 
   reportPhotoUrl = URL.createObjectURL(file);
+  reportPhotoMeta = {
+    file_name: file.name,
+    file_size: file.size,
+    type: file.type
+  };
   const preview = document.getElementById('report-photo-preview');
   const previewWrap = document.getElementById('report-photo-preview-wrap');
   const fileName = document.getElementById('report-photo-name');
@@ -1659,7 +1779,8 @@ function showRoadDamagePhoto(file) {
     previewWrap.classList.remove('hidden');
     previewWrap.classList.add('flex');
   }
-  setRoadDamagePhotoStatus('Photo ready. Analysis runs locally in this browser; the photo is not uploaded.', false);
+  setRoadDamagePhotoStatus('Photo ready. Analyzing locally; the photo is not uploaded.', false);
+  window.setTimeout(analyzeRoadDamagePhoto, 50);
 }
 
 async function startReportCamera() {
@@ -1755,6 +1876,39 @@ function setRoadDamagePhotoStatus(message, isError) {
   status.classList.add(isError ? 'text-rose-700' : 'text-slate-700');
 }
 
+function setRoadDamagePhotoDetails(detection) {
+  const details = document.getElementById('report-photo-details');
+  if (!details) return;
+  if (!detection) {
+    details.classList.add('hidden');
+    details.innerHTML = '';
+    return;
+  }
+
+  const severityClass = detection.suggested_severity === 'High'
+    ? 'text-rose-700 bg-rose-50 border-rose-200'
+    : detection.suggested_severity === 'Moderate'
+      ? 'text-amber-700 bg-amber-50 border-amber-200'
+      : 'text-emerald-700 bg-emerald-50 border-emerald-200';
+
+  details.innerHTML = `
+    <div class="flex items-center justify-between gap-2">
+      <strong class="text-slate-800">Photo Analysis Details</strong>
+      <span class="rounded border px-2 py-1 text-[10px] font-bold ${severityClass}">${escapeHtml(detection.suggested_severity)} likelihood</span>
+    </div>
+    <dl class="mt-2 grid grid-cols-2 gap-2 text-[11px]">
+      <div><dt class="text-slate-500">Detection</dt><dd class="font-semibold text-slate-800">${escapeHtml(detection.label)}</dd></div>
+      <div><dt class="text-slate-500">Visual signal</dt><dd class="font-semibold text-slate-800">${detection.signal_score}/100</dd></div>
+      <div><dt class="text-slate-500">Texture variation</dt><dd class="font-semibold text-slate-800">${detection.texture_variation}%</dd></div>
+      <div><dt class="text-slate-500">Dark-area coverage</dt><dd class="font-semibold text-slate-800">${detection.dark_area_percent}%</dd></div>
+      <div><dt class="text-slate-500">Image size</dt><dd class="font-semibold text-slate-800">${detection.width} x ${detection.height} px</dd></div>
+      <div><dt class="text-slate-500">File</dt><dd class="truncate font-semibold text-slate-800" title="${escapeHtml(detection.file_name)}">${escapeHtml(detection.file_name)}</dd></div>
+    </dl>
+    <p class="mt-2 border-t border-slate-200 pt-2 text-[11px] text-slate-600">${escapeHtml(detection.recommendation)}</p>
+  `;
+  details.classList.remove('hidden');
+}
+
 function resetRoadDamageDetection(clearInput = true) {
   stopReportCamera();
   const input = document.getElementById('report-photo');
@@ -1766,6 +1920,8 @@ function resetRoadDamageDetection(clearInput = true) {
   if (reportPhotoUrl) URL.revokeObjectURL(reportPhotoUrl);
   reportPhotoUrl = null;
   reportPhotoDetection = null;
+  reportPhotoMeta = null;
+  setRoadDamagePhotoDetails(null);
   if (clearInput && input) input.value = '';
   if (preview) preview.removeAttribute('src');
   if (previewWrap) {
@@ -1847,12 +2003,30 @@ async function analyzeRoadDamagePhoto() {
     const signalScore = Math.round(30 + textureSignal * 45 + darkSignal * 25);
     const likelyDamage = signalScore >= 58;
     const label = likelyDamage ? 'Possible surface damage' : 'No strong damage signal';
+    const textureVariation = Math.round(textureSignal * 100);
+    const darkAreaPercent = Math.round((darkPixels / pixelCount) * 100);
+    const suggestedSeverity = signalScore >= 75
+      ? 'High'
+      : signalScore >= 58
+        ? 'Moderate'
+        : 'Low';
+    const recommendation = likelyDamage
+      ? 'Review the photo, add the exact location and landmark, and confirm the hazard type and severity before submitting.'
+      : 'No strong surface-damage pattern was detected. Upload a clearer close-up from directly above or report the visible issue manually.';
     reportPhotoDetection = {
       method: 'simulated_visual_heuristic',
       label,
       signal_score: signalScore,
+      texture_variation: textureVariation,
+      dark_area_percent: darkAreaPercent,
+      suggested_severity: suggestedSeverity,
+      width: image.naturalWidth,
+      height: image.naturalHeight,
+      file_name: reportPhotoMeta ? reportPhotoMeta.file_name : 'Road photo',
+      recommendation,
       analyzed_at: new Date().toISOString()
     };
+    setRoadDamagePhotoDetails(reportPhotoDetection);
 
     if (likelyDamage) {
       const title = document.getElementById('report-title');

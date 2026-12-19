@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CivicPulse J&K | Road Infrastructure & Landslide Early Warning Portal</title>
+  <link rel="icon" href="images/civicpulse-logo-mark.png" type="image/png">
   <!-- Styling framework -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -39,21 +40,22 @@
   <!-- Government tricolor indicator. -->
   <div class="gov-tricolor-strip"></div>
 
-  <!-- Prototype notice and weather scenario control. -->
+  <!-- Prototype notice and language selector. -->
   <div class="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-1.5 text-xs font-medium flex flex-wrap items-center justify-between gap-2">
     <div class="flex items-center gap-2 flex-wrap">
-      <span class="bg-amber-700 text-white font-bold text-[10px] px-2 py-0.5 rounded tracking-wider uppercase">DEMO PROTOTYPE</span>
-      <span class="text-amber-900">Simulated road risk demo &mdash; not an official evacuation order.</span>
+      <span class="font-bold text-amber-950">DEMO PROTOTYPE</span>
+      
       <details class="inline-block">
         <summary class="cursor-pointer text-amber-800 underline hover:text-amber-950 font-semibold">Details</summary>
         <span class="block sm:inline sm:ml-1 text-[11px] text-amber-800">All predictive scores and soil moisture telemetry use transparent heuristic rules and simulated datasets. Check J&amp;K Traffic Police (Ramban TCU: 9419993745) for live travel clearance.</span>
       </details>
     </div>
     <div class="flex items-center gap-2">
-      <label for="weather-scenario-select" class="text-[11px] text-amber-900 font-semibold hidden md:inline">Weather:</label>
-      <select id="weather-scenario-select" class="bg-white border border-amber-300 text-amber-950 text-xs rounded-md px-2 py-1 font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-sm cursor-pointer">
-        <option value="monsoon" selected>🌧️ Monsoon Window (High Rain)</option>
-        <option value="dry">☀️ Dry Season Baseline</option>
+      <label for="language-select" class="text-[11px] text-amber-900 font-semibold">Language:</label>
+      <select id="language-select" aria-label="Select website language" class="bg-white border border-amber-300 text-amber-950 text-xs rounded-md px-2 py-1 font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-sm cursor-pointer">
+        <option value="en">English</option>
+        <option value="hi">हिन्दी</option>
+        <option value="te">తెలుగు</option>
       </select>
     </div>
   </div>
@@ -76,9 +78,7 @@
     <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <!-- Branding & Emblems -->
       <div class="flex items-center gap-3.5">
-        <div class="w-11 h-11 bg-gradient-to-br from-amber-400/25 to-blue-500/20 rounded-xl flex items-center justify-center border border-amber-400/40 shadow-inner shrink-0">
-          <i data-lucide="shield-alert" class="w-6 h-6 text-amber-400"></i>
-        </div>
+        <img src="images/civicpulse-logo-mark.png" alt="CivicPulse logo" class="w-11 h-11 object-contain rounded-xl bg-white border border-white/50 shadow-sm shrink-0">
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <span class="text-[10px] font-semibold text-slate-300 tracking-wider uppercase">Government of Jammu &amp; Kashmir</span>
@@ -108,46 +108,44 @@
     <nav class="bg-slate-950/60 border-t border-white/10 backdrop-blur-sm" aria-label="Main Portal Sections">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex space-x-1 overflow-x-auto scrollbar-none py-2">
-          <button type="button" id="nav-unified-map" onclick="switchTab('unified-map')" class="nav-tab-btn active px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition text-white bg-blue-600 shadow-sm whitespace-nowrap">
+          <a href="map.html" id="nav-unified-map" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-white bg-blue-600 shadow-sm whitespace-nowrap">
             <i data-lucide="map" class="w-4 h-4"></i>
             <span>Road Risk Map</span>
-          </button>
-          <button type="button" id="nav-pothole-prediction" onclick="switchTab('pothole-prediction')" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
+          </a>
+          <a href="potholes.html" id="nav-pothole-prediction" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
             <i data-lucide="activity" class="w-4 h-4 text-amber-400"></i>
             <span>Pothole Prediction</span>
-          </button>
-          <button type="button" id="nav-landslide-risk" onclick="switchTab('landslide-risk')" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
+          </a>
+          <a href="landslide.html" id="nav-landslide-risk" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
             <i data-lucide="mountain" class="w-4 h-4 text-rose-400"></i>
             <span>Landslide &amp; Mountain Roads</span>
-          </button>
-          <button type="button" id="nav-warning-centre" onclick="switchTab('warning-centre')" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
+          </a>
+          <a href="warnings.html" id="nav-warning-centre" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
             <i data-lucide="bell" class="w-4 h-4 text-yellow-400"></i>
             <span>Early Warning Centre</span>
             <span id="nav-alert-badge" class="bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums">4</span>
-          </button>
-          <button type="button" id="nav-citizen-portal" onclick="switchTab('citizen-portal')" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
+          </a>
+          <a href="citizen.html" id="nav-citizen-portal" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
             <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i>
             <span>Citizen Portal</span>
-          </button>
-          <button type="button" id="nav-model-arch" onclick="switchTab('model-arch')" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
-            <i data-lucide="code" class="w-4 h-4 text-indigo-400"></i>
-            <span>How It Works</span>
-          </button>
+          </a>
+          <a href="login.html" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
+            <i data-lucide="lock-keyhole" class="w-4 h-4"></i><span>Sign in</span>
+          </a>
         </div>
       </div>
     </nav>
   </header>
 
-  <!-- Page content. -->
-  <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-5">
 
+  <!-- Page content -->
+  <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-5">
     <!-- Live Command-Center KPI Strip -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
       <button type="button" onclick="switchTab('unified-map'); fitAllCorridorsOnMap();" class="civic-card civic-card-hover rounded-xl p-3.5 text-left flex items-center justify-between gap-3">
         <div>
           <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide block">Monitored Corridors</span>
           <span id="kpi-corridors-total" class="text-2xl font-extrabold text-slate-900 tabular-nums">10</span>
-          <span class="text-[11px] text-slate-500 block">NH-44, NH-244, NH-1, Mughal Rd</span>
         </div>
         <span class="p-2.5 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 shrink-0">
           <i data-lucide="route" class="w-5 h-5"></i>
@@ -158,7 +156,6 @@
         <div>
           <span class="text-[11px] font-semibold text-rose-700 uppercase tracking-wide block">High-Risk Corridors</span>
           <span id="kpi-high-corridors" class="text-2xl font-extrabold text-rose-600 tabular-nums">5</span>
-          <span class="text-[11px] text-slate-500 block">Tap to highlight critical zones</span>
         </div>
         <span class="p-2.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 shrink-0">
           <i data-lucide="alert-octagon" class="w-5 h-5"></i>
@@ -169,7 +166,6 @@
         <div>
           <span class="text-[11px] font-semibold text-amber-700 uppercase tracking-wide block">Repeat Hotspots</span>
           <span id="kpi-hotspots" class="text-2xl font-extrabold text-amber-600 tabular-nums">5</span>
-          <span class="text-[11px] text-slate-500 block">Chronic pothole recurrences</span>
         </div>
         <span class="p-2.5 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 shrink-0">
           <i data-lucide="repeat" class="w-5 h-5"></i>
@@ -180,7 +176,6 @@
         <div>
           <span class="text-[11px] font-semibold text-emerald-700 uppercase tracking-wide block">Active Alerts &amp; Reports</span>
           <span id="kpi-active-issues" class="text-2xl font-extrabold text-slate-900 tabular-nums">8</span>
-          <span class="text-[11px] text-slate-500 block">Open warnings &amp; citizen tickets</span>
         </div>
         <span class="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 shrink-0">
           <i data-lucide="bell-ring" class="w-5 h-5"></i>
@@ -188,7 +183,6 @@
       </button>
     </div>
 
-    <!-- Unified road risk map. -->
     <section id="tab-content-unified-map" class="tab-pane">
       <!-- Section Header -->
       <div class="mb-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -197,7 +191,6 @@
             <h2 class="text-xl font-bold text-slate-900">Unified Road Infrastructure &amp; Geohazard Map</h2>
             <span class="badge-demo-pill">Simulated GIS Telemetry</span>
           </div>
-          <p class="text-sm text-slate-600">Cross-correlate pothole degradation, landslide hazard corridors, and citizen incident reports across Jammu &amp; Kashmir.</p>
         </div>
         <div class="flex items-center gap-2 text-xs">
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-rose-50 border border-rose-200 text-rose-700 rounded-md font-semibold">
@@ -238,6 +231,35 @@
             <button type="button" onclick="applyMapPreset('landslide', this)" class="map-preset-chip px-3 py-1.5 rounded-full font-semibold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">Landslide Slopes</button>
             <button type="button" onclick="applyMapPreset('citizen', this)" class="map-preset-chip px-3 py-1.5 rounded-full font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">Citizen Reports</button>
           </div>
+        </div>
+
+        <!-- Journey Planner -->
+        <div class="pt-3 border-t border-slate-100">
+          <form id="journey-planner-form" onsubmit="event.preventDefault(); planJourney();" class="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto_auto] gap-2 items-end">
+            <div>
+              <label for="journey-start-input" class="block text-xs font-semibold text-slate-600 mb-1">Starting point</label>
+              <div class="relative">
+                <i data-lucide="circle-dot" class="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="journey-start-input" required placeholder="e.g. Jammu" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs sm:text-sm rounded-lg pl-9 pr-3 py-2.5 focus:ring-2 focus:ring-blue-500">
+              </div>
+            </div>
+            <div>
+              <label for="journey-end-input" class="block text-xs font-semibold text-slate-600 mb-1">Ending point</label>
+              <div class="relative">
+                <i data-lucide="map-pin" class="w-4 h-4 text-rose-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="journey-end-input" required placeholder="e.g. Srinagar" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs sm:text-sm rounded-lg pl-9 pr-3 py-2.5 focus:ring-2 focus:ring-blue-500">
+              </div>
+            </div>
+            <button type="submit" id="plan-journey-button" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg transition whitespace-nowrap flex items-center justify-center gap-1.5 shadow-sm">
+              <i data-lucide="route" class="w-4 h-4"></i>
+              <span>Plan Journey</span>
+            </button>
+            <button type="button" onclick="clearJourney()" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold px-3 py-2.5 rounded-lg transition whitespace-nowrap flex items-center justify-center gap-1.5">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              <span>Clear</span>
+            </button>
+          </form>
+          <div id="journey-route-summary" class="hidden mt-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-950"></div>
         </div>
 
         <!-- Collapsible Detailed Dropdown Filters -->
@@ -382,10 +404,6 @@
               </details>
             </div>
           </div>
-          <p class="text-xs text-slate-500 mt-2 flex items-center gap-1">
-            <i data-lucide="info" class="w-3.5 h-3.5 text-blue-500 shrink-0"></i>
-            <span>Switch between <strong>Street</strong>, <strong>Terrain</strong> (mountain slopes), and <strong>Satellite</strong> views. Click any road corridor, or click anywhere on the map to inspect coordinates &amp; report damage there.</span>
-          </p>
         </div>
 
         <!-- Location Quick Inspection Panel -->
@@ -412,7 +430,7 @@
             <div id="quick-panel-empty" class="text-center py-10 px-4 text-slate-400">
               <i data-lucide="map-pin" class="w-10 h-10 mx-auto mb-2 text-slate-300"></i>
               <p class="text-sm font-medium text-slate-600">No Road Corridor Selected</p>
-              <p class="text-xs mt-1 text-slate-400">Click on any colored highway segment on the map or pick one from the list below to inspect geotechnical risks.</p>
+              <p class="text-xs mt-1 text-slate-400">Select a corridor to inspect its risks.</p>
             </div>
 
             <!-- Selected Segment Information -->
@@ -512,574 +530,7 @@
         </div>
       </div>
     </section>
-
-    <!-- Pothole risk prediction. -->
-    <section id="tab-content-pothole-prediction" class="tab-pane hidden">
-      <!-- Section Header -->
-      <div class="mb-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
-          <div class="flex items-center gap-2">
-            <h2 class="text-xl font-bold text-slate-900">AI-Assisted Pothole Prediction &amp; Recurrence Dashboard</h2>
-            <span class="badge-demo-pill">Simulated Risk Heuristic</span>
-          </div>
-          <p class="text-sm text-slate-600">Estimates which road segments may develop potholes or recurring surface damage using time elapsed since repair, antecedent precipitation, repeated failure cycles, and traffic load.</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <button onclick="openReportModal()" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition">
-            <i data-lucide="plus" class="w-4 h-4"></i>
-            <span>Log Citizen Pothole Report</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Overview Metric Cards -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <div class="text-xs font-semibold text-slate-500 uppercase flex items-center justify-between">
-            <span>High Risk Road Corridors</span>
-            <span class="p-1.5 bg-rose-100 text-rose-700 rounded-lg"><i data-lucide="alert-octagon" class="w-4 h-4"></i></span>
-          </div>
-          <div class="mt-2 flex items-baseline gap-2">
-            <span id="metric-pothole-high" class="text-2xl font-black text-rose-600">3</span>
-            <span class="text-xs text-slate-500">corridors flagged P1</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">Requires immediate mobile inspection</p>
-        </div>
-
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <div class="text-xs font-semibold text-slate-500 uppercase flex items-center justify-between">
-            <span>Chronic Recurrence Hotspots</span>
-            <span class="p-1.5 bg-amber-100 text-amber-700 rounded-lg"><i data-lucide="repeat" class="w-4 h-4"></i></span>
-          </div>
-          <div class="mt-2 flex items-baseline gap-2">
-            <span id="metric-pothole-hotspots" class="text-2xl font-black text-amber-600">5</span>
-            <span class="text-xs text-slate-500">repeated failure locations</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">&ge; 3 repeat breakouts within 12 mos</p>
-        </div>
-
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <div class="text-xs font-semibold text-slate-500 uppercase flex items-center justify-between">
-            <span>Avg. Time Since Last Repair</span>
-            <span class="p-1.5 bg-blue-100 text-blue-700 rounded-lg"><i data-lucide="clock" class="w-4 h-4"></i></span>
-          </div>
-          <div class="mt-2 flex items-baseline gap-2">
-            <span class="text-2xl font-black text-slate-800">19.4</span>
-            <span class="text-xs text-slate-500">months</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">Baseline binder lifespan: 18-24 mos</p>
-        </div>
-
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <div class="text-xs font-semibold text-slate-500 uppercase flex items-center justify-between">
-            <span>Recommended P1 Dispatches</span>
-            <span class="p-1.5 bg-indigo-100 text-indigo-700 rounded-lg"><i data-lucide="truck" class="w-4 h-4"></i></span>
-          </div>
-          <div class="mt-2 flex items-baseline gap-2">
-            <span class="text-2xl font-black text-indigo-600">3 Crews</span>
-            <span class="text-xs text-slate-500">queued for dispatch</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">24-48h intervention target</p>
-        </div>
-      </div>
-
-      <!-- Pothole Risk Table & Evaluation Breakdown -->
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mb-8">
-        <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 class="font-bold text-slate-900 text-sm">Monitored Road Corridors &amp; Pothole Vulnerability Ranking</h3>
-            <p class="text-xs text-slate-500 mt-0.5">Click any road segment to inspect the transparent formula breakdown and factor weighting.</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <input type="text" id="pothole-search" oninput="renderPotholeTable()" placeholder="Search road name or district..." class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 w-52">
-            <select id="pothole-risk-filter" onchange="renderPotholeTable()" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="all">All Risk Levels</option>
-              <option value="High">High Risk Only</option>
-              <option value="Moderate">Moderate Risk</option>
-              <option value="Low">Low Risk</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs border-collapse">
-            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
-              <tr>
-                <th class="py-3 px-4">Road Corridor / Highway</th>
-                <th class="py-3 px-3">District</th>
-                <th class="py-3 px-3">Risk Score</th>
-                <th class="py-3 px-3">Risk Level</th>
-                <th class="py-3 px-3">Last Repair</th>
-                <th class="py-3 px-3">Recurrence</th>
-                <th class="py-3 px-3">Primary Flag Reason</th>
-                <th class="py-3 px-3">Recommended Priority</th>
-                <th class="py-3 px-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="pothole-table-body" class="divide-y divide-slate-100">
-              <!-- Rendered via JS -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- Recurrence Hotspot Detector Deep-Dive -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        <!-- Chronic Hotspot Card -->
-        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-          <div class="flex items-center justify-between pb-3 border-b border-slate-200 mb-4">
-            <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
-              <i data-lucide="refresh-ccw" class="w-4 h-4 text-amber-600"></i>
-              <span>Locations Where Potholes Repeatedly Return</span>
-            </h3>
-            <span class="text-[11px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded">Chronic Subsidence</span>
-          </div>
-          <p class="text-xs text-slate-600 mb-4">
-            Standard surface patching repeatedly fails at these locations due to weak sub-base foundation, heavy axle pounding, or unaddressed subsurface water intrusion.
-          </p>
-
-          <div id="hotspots-list-container" class="space-y-3">
-            <!-- Rendered by JS -->
-          </div>
-        </div>
-
-        <!-- Explainability & Factor Weighting Visualizer -->
-        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-          <div class="flex items-center justify-between pb-3 border-b border-slate-200 mb-4">
-            <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
-              <i data-lucide="pie-chart" class="w-4 h-4 text-blue-600"></i>
-              <span>Transparent Risk Scoring Factor Weights</span>
-            </h3>
-            <span class="text-[11px] bg-slate-100 text-slate-700 font-semibold px-2 py-0.5 rounded">Rule-Based Demo</span>
-          </div>
-          <p class="text-xs text-slate-600 mb-4">
-            No black-box decisions. Each road segment's composite risk score (0-100) is determined by transparent engineering factors:
-          </p>
-
-          <div class="space-y-3 text-xs">
-            <div>
-              <div class="flex justify-between font-semibold text-slate-700 mb-1">
-                <span>1. Time Elapsed Since Last Repair (Age Curve)</span>
-                <span class="text-blue-600 font-mono">25% Weight</span>
-              </div>
-              <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                <div class="bg-blue-600 h-2 rounded-full" style="width: 25%"></div>
-              </div>
-              <p class="text-[11px] text-slate-400 mt-0.5">Asphalt oxidation and binder embrittlement after 12-18 months.</p>
-            </div>
-
-            <div>
-              <div class="flex justify-between font-semibold text-slate-700 mb-1">
-                <span>2. Chronic Recurrence &amp; Repeat Damage Cycles</span>
-                <span class="text-amber-600 font-mono">25% Weight</span>
-              </div>
-              <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                <div class="bg-amber-500 h-2 rounded-full" style="width: 25%"></div>
-              </div>
-              <p class="text-[11px] text-slate-400 mt-0.5">Sub-base compaction voids causing craters to reappear at same chainage.</p>
-            </div>
-
-            <div>
-              <div class="flex justify-between font-semibold text-slate-700 mb-1">
-                <span>3. Prior Citizen &amp; Highway Patrol Complaints Density</span>
-                <span class="text-indigo-600 font-mono">20% Weight</span>
-              </div>
-              <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                <div class="bg-indigo-600 h-2 rounded-full" style="width: 20%"></div>
-              </div>
-              <p class="text-[11px] text-slate-400 mt-0.5">Frequency of public and field officer reports logged on CivicPulse.</p>
-            </div>
-
-            <div>
-              <div class="flex justify-between font-semibold text-slate-700 mb-1">
-                <span>4. 7-Day Cumulative Rainfall &amp; Water Ingress</span>
-                <span class="text-cyan-600 font-mono">15% Weight</span>
-              </div>
-              <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                <div class="bg-cyan-600 h-2 rounded-full" style="width: 15%"></div>
-              </div>
-              <p class="text-[11px] text-slate-400 mt-0.5">Pore water pressure hydraulic stripping under multi-axle freight loads.</p>
-            </div>
-
-            <div>
-              <div class="flex justify-between font-semibold text-slate-700 mb-1">
-                <span>5. Roadside Drainage &amp; Shoulder Waterlogging</span>
-                <span class="text-emerald-600 font-mono">15% Weight</span>
-              </div>
-              <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                <div class="bg-emerald-600 h-2 rounded-full" style="width: 15%"></div>
-              </div>
-              <p class="text-[11px] text-slate-400 mt-0.5">Clogged or absent side drains letting stormwater submerge carriageway.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Landslide and mountain road monitoring. -->
-    <section id="tab-content-landslide-risk" class="tab-pane hidden">
-      <!-- Section Header -->
-      <div class="mb-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
-          <div class="flex items-center gap-2">
-            <h2 class="text-xl font-bold text-slate-900">Mountain-Road Landslide Risk &amp; Corridor Monitoring</h2>
-            <span class="badge-demo-pill">Simulated Geohazard Assessment</span>
-          </div>
-          <p class="text-sm text-slate-600">Monitors high-altitude J&amp;K highway passes (NH-44 Ramban, Mughal Road, NH-244 Chenab Gorge, Zojila approach) using slope geometry, rainfall trigger curves, rock lithology, and previous blockages.</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <a href="https://jkdma.jk.gov.in" target="_blank" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition border border-slate-600">
-            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-            <span>Official JKDMA Portal</span>
-          </a>
-          <a href="https://traffic.jkpolice.gov.in" target="_blank" class="bg-blue-700 hover:bg-blue-600 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition">
-            <i data-lucide="radio" class="w-3.5 h-3.5"></i>
-            <span>Live Highway Traffic Advisory</span>
-          </a>
-        </div>
-      </div>
-
-      <!-- Critical Susceptibility Disclaimer Alert -->
-      <div class="bg-blue-50 border-l-4 border-blue-600 p-4 rounded-r-xl shadow-sm mb-6 text-xs text-blue-900 space-y-1">
-        <div class="font-bold flex items-center gap-1.5">
-          <i data-lucide="shield-alert" class="w-4 h-4 text-blue-700"></i>
-          <span>SCIENTIFIC DISTINCTION: Susceptibility Assessment vs. Short-Term Forecast</span>
-        </div>
-        <p>
-          This dashboard evaluates <strong>geological susceptibility</strong> (inherent slope vulnerability) combined with <strong>empirical rainfall trigger thresholds</strong>. It does <em>not</em> claim to forecast the exact hour of slope collapse. Travelers and field teams must always verify with the <strong>J&amp;K Traffic Police Highway Control Room (Ramban TCU: 9419993745)</strong> before traveling.
-        </p>
-      </div>
-
-      <!-- Corridor Cards Grid -->
-      <div id="landslide-corridors-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
-        <!-- Rendered via JS -->
-      </div>
-
-      <!-- Landslide Chart & Historical Blockage Timeline -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-        <!-- Rainfall vs Incident Trigger Chart -->
-        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-          <div class="flex items-center justify-between pb-3 border-b border-slate-200 mb-4">
-            <div>
-              <h3 class="font-bold text-slate-900 text-sm">Antecedent Rainfall &amp; Slide Trigger Correlation</h3>
-              <p class="text-xs text-slate-500">7-Day cumulative rainfall (mm) vs documented blockage events.</p>
-            </div>
-            <span class="text-[11px] bg-slate-100 text-slate-700 font-semibold px-2 py-0.5 rounded">AWS Simulation</span>
-          </div>
-          <div class="h-64">
-            <canvas id="landslide-chart"></canvas>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-3 text-center">Empirical Caine (1980) threshold: &gt;45mm / 24h triggers debris flow on slopes &gt;42°.</p>
-        </div>
-
-        <!-- Historical Landslide Timeline -->
-        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col">
-          <div class="flex items-center justify-between pb-3 border-b border-slate-200 mb-4">
-            <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
-              <i data-lucide="history" class="w-4 h-4 text-rose-600"></i>
-              <span>Historical Landslide &amp; Blockage Timeline</span>
-            </h3>
-            <span class="text-[11px] bg-rose-50 text-rose-700 font-bold px-2 py-0.5 rounded">NH-44 Focus</span>
-          </div>
-
-          <div class="flex-1 overflow-y-auto max-h-64 pr-2 space-y-4 timeline-stem">
-            <div class="relative pl-8">
-              <span class="absolute left-3 top-1 w-3.5 h-3.5 rounded-full bg-rose-600 border-2 border-white shadow"></span>
-              <div class="text-xs font-bold text-slate-800">28-Sep-2026 &bull; Khooni Nallah (NH-44)</div>
-              <p class="text-xs text-slate-600 mt-0.5">Heavy shooting stone shower triggered 4.5h total traffic halt. 380 m³ fractured shale removed by BRO excavators.</p>
-              <span class="text-[10px] text-slate-400 font-mono">Source: TCU Ramban Log</span>
-            </div>
-
-            <div class="relative pl-8">
-              <span class="absolute left-3 top-1 w-3.5 h-3.5 rounded-full bg-amber-500 border-2 border-white shadow"></span>
-              <div class="text-xs font-bold text-slate-800">18-Sep-2026 &bull; Peer Ki Gali (Mughal Road)</div>
-              <p class="text-xs text-slate-600 mt-0.5">Rockfall at KM 41.2 following early snowfall melt. Single-lane movement regulated for 6 hours.</p>
-              <span class="text-[10px] text-slate-400 font-mono">Source: Mughal Road Taskforce</span>
-            </div>
-
-            <div class="relative pl-8">
-              <span class="absolute left-3 top-1 w-3.5 h-3.5 rounded-full bg-rose-600 border-2 border-white shadow"></span>
-              <div class="text-xs font-bold text-slate-800">30-Aug-2026 &bull; Cafeteria Morh (NH-44)</div>
-              <p class="text-xs text-slate-600 mt-0.5">Mud slurry accumulation blocked single tube for 8 hours after 52mm cloudburst in catchment.</p>
-              <span class="text-[10px] text-slate-400 font-mono">Source: NHAI PIU Ramban</span>
-            </div>
-
-            <div class="relative pl-8">
-              <span class="absolute left-3 top-1 w-3.5 h-3.5 rounded-full bg-indigo-500 border-2 border-white shadow"></span>
-              <div class="text-xs font-bold text-slate-800">24-Jul-2026 &bull; Shitkari (Sonamarg NH-1)</div>
-              <p class="text-xs text-slate-600 mt-0.5">Glacial melt nallah overflow washed 60m road shoulder. Restored via Bailey wire crates.</p>
-              <span class="text-[10px] text-slate-400 font-mono">Source: Project Beacon Dispatch</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Mountain Roads Requiring Geotechnical Inspection -->
-      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-200 mb-4">
-          <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
-            <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-600"></i>
-            <span>Mountain Highway Geotechnical Inspection Queue</span>
-          </h3>
-          <span class="text-xs text-slate-500">Actionable field orders</span>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="p-3.5 bg-rose-50 border border-rose-200 rounded-lg text-xs space-y-2">
-            <div class="flex justify-between items-center">
-              <span class="font-bold text-rose-900">NH-44 Panthyal Sector</span>
-              <span class="text-[10px] font-black bg-rose-200 text-rose-800 px-1.5 py-0.5 rounded">PRIORITY 1</span>
-            </div>
-            <p class="text-rose-800">Check anchor bolt tension on rock sheds and clear bulging steel wire-mesh nets from KM 151 to 153.</p>
-            <button onclick="requestInspection('NH-44 Panthyal', 'Geotechnical Rock-Shed & Slope Audit')" class="w-full bg-rose-600 hover:bg-rose-500 text-white font-semibold py-1.5 rounded transition text-center">
-              Dispatch Geotechnical Crew
-            </button>
-          </div>
-
-          <div class="p-3.5 bg-rose-50 border border-rose-200 rounded-lg text-xs space-y-2">
-            <div class="flex justify-between items-center">
-              <span class="font-bold text-rose-900">NH-44 Cafeteria Morh</span>
-              <span class="text-[10px] font-black bg-rose-200 text-rose-800 px-1.5 py-0.5 rounded">PRIORITY 1</span>
-            </div>
-            <p class="text-rose-800">Conduct electronic inclinometer survey on active sinking plane and inspect toe erosion at river level.</p>
-            <button onclick="requestInspection('NH-44 Cafeteria Morh', 'Inclinometer Slope Deformation Survey')" class="w-full bg-rose-600 hover:bg-rose-500 text-white font-semibold py-1.5 rounded transition text-center">
-              Dispatch Geotechnical Crew
-            </button>
-          </div>
-
-          <div class="p-3.5 bg-amber-50 border border-amber-200 rounded-lg text-xs space-y-2">
-            <div class="flex justify-between items-center">
-              <span class="font-bold text-amber-900">NH-244 Assar Canyon</span>
-              <span class="text-[10px] font-black bg-amber-200 text-amber-800 px-1.5 py-0.5 rounded">PRIORITY 2</span>
-            </div>
-            <p class="text-amber-800">Clear gravel spill from rock catch berms and verify stability of roadside gabion retaining walls.</p>
-            <button onclick="requestInspection('NH-244 Assar', 'Retaining Wall & Catchment Net Inspection')" class="w-full bg-amber-600 hover:bg-amber-500 text-white font-semibold py-1.5 rounded transition text-center">
-              Schedule Field Patrol
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Early warning centre. -->
-    <section id="tab-content-warning-centre" class="tab-pane hidden">
-      <!-- Section Header -->
-      <div class="mb-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
-          <div class="flex items-center gap-2">
-            <h2 class="text-xl font-bold text-slate-900">J&amp;K Highway Early Warning &amp; Response Centre</h2>
-            <span class="badge-demo-pill">Simulated Emergency Management</span>
-          </div>
-          <p class="text-sm text-slate-600">Centralized hazard alerts, automated rainfall threshold warnings, and administrator incident lifecycle workflow (Active &rarr; Under Review &rarr; Resolved).</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="text-xs bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg border border-slate-200 font-medium">
-            Admin Mode: <strong class="text-emerald-700">Authenticated (PWD/JKDMA)</strong>
-          </span>
-        </div>
-      </div>
-
-      <!-- Warning Disclaimer -->
-      <div class="bg-amber-50 border border-amber-200 text-amber-900 p-3.5 rounded-xl text-xs mb-6 flex items-start gap-2.5">
-        <i data-lucide="alert-circle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
-        <div>
-          <strong>Operational Protocol:</strong>
-          These simulated prototype alerts are generated for demonstration. In real-world deployment, automated alerts are transmitted via CAP (Common Alerting Protocol) in coordination with SDMA / NDMA and certified highway authorities.
-        </div>
-      </div>
-
-      <!-- Alert Filters -->
-      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div class="flex items-center gap-1.5 bg-white p-1 rounded-lg border border-slate-200 text-xs shadow-sm">
-          <button onclick="filterAlerts('all')" id="btn-alert-filter-all" class="px-3 py-1.5 rounded font-semibold bg-slate-900 text-white">All Alerts (<span id="count-all-alerts">6</span>)</button>
-          <button onclick="filterAlerts('Active')" id="btn-alert-filter-active" class="px-3 py-1.5 rounded font-semibold text-rose-700 hover:bg-rose-50">Active (<span id="count-active-alerts">3</span>)</button>
-          <button onclick="filterAlerts('Under Review')" id="btn-alert-filter-review" class="px-3 py-1.5 rounded font-semibold text-amber-700 hover:bg-amber-50">Under Review (<span id="count-review-alerts">2</span>)</button>
-          <button onclick="filterAlerts('Resolved')" id="btn-alert-filter-resolved" class="px-3 py-1.5 rounded font-semibold text-emerald-700 hover:bg-emerald-50">Resolved (<span id="count-resolved-alerts">1</span>)</button>
-        </div>
-
-        <div class="text-xs text-slate-500">
-          Showing real-time alert triage queue
-        </div>
-      </div>
-
-      <!-- Alerts List Container -->
-      <div id="alerts-container" class="space-y-4 mb-8">
-        <!-- Rendered by JS -->
-      </div>
-    </section>
-
-    <!-- Citizen grievance portal. -->
-    <section id="tab-content-citizen-portal" class="tab-pane hidden">
-      <!-- Section Header -->
-      <div class="mb-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
-          <div class="flex items-center gap-2">
-            <h2 class="text-xl font-bold text-slate-900">Citizen Reporting &amp; Grievance Tracking Portal</h2>
-            <span class="text-xs bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">Core Feature</span>
-          </div>
-          <p class="text-sm text-slate-600">Report potholes, debris, and road blockages directly to PWD (R&amp;B) engineers. Track complaint resolution status in real-time.</p>
-        </div>
-        <button onclick="openReportModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2.5 rounded-lg flex items-center gap-2 shadow-sm transition">
-          <i data-lucide="plus-circle" class="w-4 h-4"></i>
-          <span>Submit New Road Damage Report</span>
-        </button>
-      </div>
-
-      <!-- Grievance Tracker Search Bar -->
-      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm mb-6 space-y-3">
-        <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
-          <i data-lucide="search" class="w-4 h-4 text-blue-600"></i>
-          <span>Track Grievance / Ticket by Reference ID</span>
-        </h3>
-        <search>
-          <form onsubmit="event.preventDefault(); searchTicket();" class="flex flex-col sm:flex-row gap-2.5 max-w-xl">
-            <label for="ticket-search-input" class="sr-only">Ticket Reference ID</label>
-            <input type="search" id="ticket-search-input" name="ticket_id" placeholder="e.g. JK-PWD-2026-1042" value="JK-PWD-2026-1042" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" class="flex-1 bg-slate-50 border border-slate-300 text-xs sm:text-sm rounded-lg px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-lg transition flex items-center justify-center gap-1.5">
-              <i data-lucide="search" class="w-3.5 h-3.5"></i>
-              <span>Track Status</span>
-            </button>
-          </form>
-        </search>
-
-        <!-- Quick Sample & Recent Tickets -->
-        <div class="flex flex-wrap items-center gap-2 text-xs">
-          <span class="text-slate-500 font-medium">Quick lookup:</span>
-          <button type="button" onclick="viewTicketDirect('JK-PWD-2026-1042')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono text-[11px] transition">JK-PWD-2026-1042</button>
-          <button type="button" onclick="viewTicketDirect('JK-PWD-2026-1043')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono text-[11px] transition">JK-PWD-2026-1043</button>
-          <button type="button" onclick="viewTicketDirect('JK-PWD-2026-1050')" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono text-[11px] transition">JK-PWD-2026-1050</button>
-          <span id="recent-tickets-strip" class="flex flex-wrap items-center gap-1.5"></span>
-        </div>
-
-        <!-- Ticket Result Card -->
-        <div id="ticket-result-card" class="mt-4 p-4 bg-slate-50 border border-slate-200 rounded-lg hidden" aria-live="polite">
-          <!-- Rendered by JS -->
-        </div>
-      </div>
-
-      <!-- Recent Citizen Reports Feed -->
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
-              <i data-lucide="list-filter" class="w-4 h-4 text-slate-600"></i>
-              <span>Recent Citizen &amp; Highway Patrol Report</span>
-            </h3>
-            <span class="text-xs text-slate-500">Shared directly with the Risk Engine &amp; Map</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <label for="citizen-feed-search" class="sr-only">Filter citizen reports</label>
-            <input type="search" id="citizen-feed-search" oninput="renderCitizenFeed()" placeholder="Filter by road, district, or ID..." class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 w-48 sm:w-56">
-            <label for="citizen-feed-status" class="sr-only">Filter by status</label>
-            <select id="citizen-feed-status" onchange="renderCitizenFeed()" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="all">All Statuses</option>
-              <option value="Active">Active</option>
-              <option value="Under Review">Under Review</option>
-              <option value="Resolved">Resolved</option>
-            </select>
-          </div>
-        </div>
-
-        <div id="citizen-reports-feed" class="divide-y divide-slate-100">
-          <!-- Rendered by JS -->
-        </div>
-      </div>
-    </section>
-
-    <!-- Data and model architecture. -->
-    <section id="tab-content-model-arch" class="tab-pane hidden">
-      <!-- Section Header -->
-      <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <h2 class="text-xl font-bold text-slate-900">Architecture, HackWithAditya 2026 &amp; AI Disclosure</h2>
-            <span class="badge-demo-pill">Smart Infrastructure &amp; AI Track</span>
-          </div>
-          <p class="text-sm text-slate-600">Modular Python + Web prototype aligned with Aditya University HackWithAditya 2026 evaluation criteria.</p>
-        </div>
-        <button type="button" onclick="testLiveBackendApi()" class="bg-blue-700 hover:bg-blue-600 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition self-start sm:self-center">
-          <i data-lucide="activity" class="w-4 h-4"></i>
-          <span>Verify Live Backend API</span>
-        </button>
-      </div>
-
-      <!-- Live API Verification Result -->
-      <div id="api-live-status-box" class="hidden mb-6 p-4 rounded-xl border text-xs" aria-live="polite"></div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        <!-- Architecture Explanation -->
-        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-          <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2 pb-2 border-b border-slate-200">
-            <i data-lucide="layers" class="w-4 h-4 text-blue-600"></i>
-            <span>Live REST API &amp; Swappable Model Pipeline</span>
-          </h3>
-          <p class="text-xs text-slate-600 leading-relaxed">
-            The Python backend (<code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">server.py</code>) serves active REST endpoints:
-            <code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">/api/pothole-predictions</code>,
-            <code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">/api/landslide-risks</code>,
-            <code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">/api/reports</code>, and
-            <code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">/api/predict</code>.
-          </p>
-          <div class="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono space-y-1 overflow-x-auto">
-            <div class="text-slate-400"># Python ML Bridge Contract (ml_model_bridge.py)</div>
-            <div>bridge = RoadRiskMLBridge(mode="rule_based_fallback")</div>
-            <div>result = bridge.predict(segment, task="pothole")</div>
-            <div class="text-emerald-400"># Level 2 48h Upgrade: load trained .pkl / .onnx weights</div>
-            <div>bridge.is_validated_ml = True  # Zero UI rewrite!</div>
-          </div>
-          <div class="text-xs text-slate-600 space-y-1">
-            <strong class="font-semibold text-slate-800">Level 2 (48-Hour On-Campus) ML Roadmap:</strong>
-            <ul class="list-disc pl-5 space-y-0.5 text-slate-500">
-              <li><strong>Pothole Prediction:</strong> XGBoost Regressor trained on pavement age, vehicle ESAL, and moisture cycle.</li>
-              <li><strong>Landslide Susceptibility:</strong> Random Forest Classifier trained on DEM slope, lithology, and IMD rainfall telemetry.</li>
-            </ul>
-          </div>
-        </div>
-
-        <!-- Compliance, AI Disclosure & Truth Checklist -->
-        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-          <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2 pb-2 border-b border-slate-200">
-            <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600"></i>
-            <span>HackWithAditya 2026 Compliance &amp; AI Disclosure</span>
-          </h3>
-          <div class="space-y-2 text-xs">
-            <div class="p-2.5 bg-blue-50 border border-blue-200 rounded-lg flex items-start gap-2">
-              <i data-lucide="bot" class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
-              <div>
-                <strong class="text-blue-950">Mandatory AI Tool Disclosure:</strong>
-                <p class="text-blue-900">AI coding assistants were used to help build UI accessibility and scaffolding. All domain risk weights, geospatial models, and automated tests are human-reviewed and documented in <code class="font-mono">HACKWITHADITYA.md</code>.</p>
-              </div>
-            </div>
-
-            <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-start gap-2">
-              <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
-              <div>
-                <strong class="text-emerald-950">Track &amp; Prototype Credibility:</strong>
-                <p class="text-emerald-800">Built for <strong>Smart Infrastructure and Water</strong> &amp; <strong>AI for Bharat</strong> with working REST APIs, zero-pip Python runtime, and automated unit + HTTP tests.</p>
-              </div>
-            </div>
-
-            <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-start gap-2">
-              <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
-              <div>
-                <strong class="text-emerald-950">Clear Demo Labeling &amp; No Fake Alerts:</strong>
-                <p class="text-emerald-800">All risk scores and telemetry are tagged as DEMO / SIMULATED and never broadcast unauthorized public evacuation warnings.</p>
-              </div>
-            </div>
-
-            <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-start gap-2">
-              <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
-              <div>
-                <strong class="text-emerald-950">Unified Incident Store:</strong>
-                <p class="text-emerald-800">Citizen reports immediately update the map, risk ranking, and ticket tracker without disk cache files.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
   </main>
-
   <!-- ========================================== -->
   <!-- MODAL 1: REPORT ROAD DAMAGE (CITIZEN)      -->
   <!-- ========================================== -->
@@ -1104,10 +555,10 @@
       <div class="mb-4">
         <span class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Quick Fill (Tap an issue type):</span>
         <div class="flex flex-wrap gap-1.5 text-xs">
-          <button type="button" onclick="applyReportPreset('pothole')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-medium transition">🕳️ Deep Pothole</button>
-          <button type="button" onclick="applyReportPreset('landslide')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 font-medium transition">⛰️ Landslide / Rocks</button>
-          <button type="button" onclick="applyReportPreset('subsidence')" class="px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 font-medium transition">📉 Road Sinking</button>
-          <button type="button" onclick="applyReportPreset('drain')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 font-medium transition">🌊 Blocked Drain</button>
+          <button type="button" onclick="applyReportPreset('pothole')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-medium transition">Deep Pothole</button>
+          <button type="button" onclick="applyReportPreset('landslide')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 font-medium transition">Landslide / Rocks</button>
+          <button type="button" onclick="applyReportPreset('subsidence')" class="px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 font-medium transition">Road Sinking</button>
+          <button type="button" onclick="applyReportPreset('drain')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 font-medium transition">Blocked Drain</button>
         </div>
       </div>
 
@@ -1142,6 +593,7 @@
             </div>
           </div>
           <p id="report-photo-status" class="hidden text-[11px] leading-relaxed text-slate-700" aria-live="polite"></p>
+          <div id="report-photo-details" class="hidden rounded-lg border border-slate-200 bg-white p-3" aria-live="polite"></div>
         </section>
 
         <div>
@@ -1366,6 +818,7 @@
   <!-- Load shared data, then the risk engine, and finally the page controller. -->
   <script src="js/data.js"></script>
   <script src="js/riskEngine.js"></script>
+  <script src="js/i18n.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
