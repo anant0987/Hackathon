@@ -8,6 +8,7 @@ sys.dont_write_bytecode = True
 import os
 import unittest
 import urllib.request
+import urllib.error
 import json
 
 SERVER_PORT = int(os.environ.get("CIVICPULSE_PORT", "8080"))
@@ -107,6 +108,18 @@ class TestServerEndpoints(unittest.TestCase):
             "description": "Deep crater on highway shoulder",
             "district": "Ramban",
             "road_segment_id": "SEG-JK-001",
+            "coordinates": [33.258, 75.242],
+            "latitude": 33.258,
+            "longitude": 75.242,
+            "location_accuracy_m": 8.5,
+            "location_captured_at": "2026-12-19T12:00:00Z",
+            "photo_location": {
+                "latitude": 33.258,
+                "longitude": 75.242,
+                "accuracy_m": 8.5,
+                "captured_at": "2026-12-19T12:00:00Z",
+                "source": "photo"
+            },
             "severity": "High",
             "is_repeat_damage": True,
             "photo_detection": {
@@ -128,9 +141,49 @@ class TestServerEndpoints(unittest.TestCase):
         self.assertIn("pothole_score", rep_data["updated_segment_risk"])
         self.assertEqual(rep_data["report"]["photo_detection"]["signal_score"], 74)
         self.assertEqual(rep_data["report"]["photo_detection"]["method"], "simulated_visual_heuristic")
+        self.assertEqual(rep_data["report"]["coordinates"], [33.258, 75.242])
+        self.assertEqual(rep_data["report"]["latitude"], 33.258)
+        self.assertEqual(rep_data["report"]["longitude"], 75.242)
+        self.assertEqual(rep_data["report"]["location_accuracy_m"], 8.5)
+        self.assertEqual(rep_data["report"]["photo_location"]["source"], "photo")
+        rep_id = rep_data["report"]["id"]
+        list_req = urllib.request.urlopen(f"{SERVER_BASE}/api/reports", timeout=5)
+        listed_reports = json.loads(list_req.read().decode("utf-8"))["reports"]
+        listed_report = next(report for report in listed_reports if report["id"] == rep_id)
+        self.assertEqual(listed_report["photo_location"]["coordinates"], [33.258, 75.242])
+
+        invalid_location_payload = json.dumps({
+            "title": "Invalid location report",
+            "description": "Coordinates out of range",
+            "coordinates": [91, 75]
+        }).encode("utf-8")
+        invalid_req = urllib.request.Request(
+            f"{SERVER_BASE}/api/reports",
+            data=invalid_location_payload,
+            headers={"Content-Type": "application/json"},
+            method="POST"
+        )
+        with self.assertRaises(urllib.error.HTTPError) as error:
+            urllib.request.urlopen(invalid_req, timeout=5)
+        self.assertEqual(error.exception.code, 400)
+        error.exception.close()
+
+        no_location_payload = json.dumps({
+            "title": "Report without GPS",
+            "description": "Location permission unavailable"
+        }).encode("utf-8")
+        no_location_req = urllib.request.Request(
+            f"{SERVER_BASE}/api/reports",
+            data=no_location_payload,
+            headers={"Content-Type": "application/json"},
+            method="POST"
+        )
+        no_location_res = urllib.request.urlopen(no_location_req, timeout=5)
+        no_location_report = json.loads(no_location_res.read().decode("utf-8"))["report"]
+        self.assertIsNone(no_location_report["coordinates"])
+        self.assertIsNone(no_location_report["latitude"])
 
         # Upvote the newly created report
-        rep_id = rep_data["report"]["id"]
         upvote_req = urllib.request.Request(
             f"{SERVER_BASE}/api/reports/{rep_id}/upvote",
             data=b"{}",

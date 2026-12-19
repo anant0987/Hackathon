@@ -12,7 +12,9 @@ let activeAlertFilter = "all";
 let weatherMultiplier = 1.0; // Fixed monsoon scenario
 let landslideChartInstance = null;
 let modalRainfallChartInstance = null;
-let pendingReportCoordinates = null;
+let pendingReportLocation = null;
+let reportLocationRequest = null;
+let reportLocationRequestId = 0;
 let reportPhotoUrl = null;
 let reportPhotoDetection = null;
 let reportPhotoMeta = null;
@@ -86,6 +88,7 @@ document.addEventListener('DOMContentLoaded', () => {
   updateAlertTicker();
   updateHeroKpis();
   selectSegmentForQuickPanel(currentSelectedSegmentId);
+  loadBackendReports();
 
   // Initialize Lucide icons
   if (window.lucide) {
@@ -698,6 +701,7 @@ function updateMapLayers(shouldZoomToMatch = false) {
       }
 
       renderedIncidentsCount++;
+      if (!Array.isArray(report.coordinates) || report.coordinates.length !== 2) return;
       matchedBounds.push(report.coordinates);
 
       let markerColor = "#3b82f6"; // blue
@@ -736,6 +740,7 @@ function updateMapLayers(shouldZoomToMatch = false) {
           <div class="font-bold text-slate-900 text-sm leading-tight">${escapeHtml(report.title)}</div>
           <div class="text-slate-600 text-[11px]">${escapeHtml(report.road_name)} (${escapeHtml(report.chainage)})</div>
           <p class="text-slate-500 text-[11px]">${escapeHtml(report.description)}</p>
+          ${formatReportCoordinates(report) ? `<div class="text-[10px] text-blue-700">GPS: ${escapeHtml(formatReportCoordinates(report))}</div>` : ''}
           <div class="text-[10px] text-slate-400">Reported by: ${escapeHtml(report.citizen_name)}</div>
           <div class="pt-1">
             <button onclick="selectSegmentForQuickPanel('${escapeHtml(report.road_segment_id)}')" class="w-full bg-blue-50 text-blue-700 border border-blue-200 font-semibold py-1 rounded text-[11px] hover:bg-blue-100">
@@ -1435,6 +1440,9 @@ function renderCitizenFeed() {
           </div>
           <h4 class="font-bold text-slate-900 text-sm">${escapeHtml(report.title)}</h4>
           <p class="text-slate-600">${escapeHtml(report.description)}</p>
+          <div class="text-[10px] ${formatReportCoordinates(report) ? 'text-blue-700' : 'text-slate-400'}">
+            ${formatReportCoordinates(report) ? `GPS: ${escapeHtml(formatReportCoordinates(report))}` : 'GPS coordinates unavailable'}
+          </div>
           <div class="flex items-center gap-4 text-slate-400 text-[11px] pt-1 flex-wrap">
             <span>Reported by: <strong class="text-slate-700">${escapeHtml(report.citizen_name)}</strong></span>
             <span>&bull;</span>
@@ -1457,6 +1465,25 @@ function renderCitizenFeed() {
   }).join('');
 
   if (window.lucide) window.lucide.createIcons();
+}
+
+async function loadBackendReports() {
+  if (!window.location.protocol.startsWith('http')) return;
+  try {
+    const response = await fetch('/api/reports');
+    if (!response.ok) throw new Error(`Report API returned ${response.status}.`);
+    const data = await response.json();
+    if (!Array.isArray(data.reports)) throw new Error('Report API returned an invalid report list.');
+
+    const knownIds = new Set(window.CIVIC_DATA.citizen_reports.map(report => report.id));
+    const newReports = data.reports.filter(report => !knownIds.has(report.id));
+    if (!newReports.length) return;
+    window.CIVIC_DATA.citizen_reports.unshift(...newReports);
+    renderCitizenFeed();
+    updateMapLayers();
+  } catch (error) {
+    console.error('Could not load synchronized citizen reports:', error);
+  }
 }
 
 function upvoteReport(reportId) {
@@ -1523,6 +1550,9 @@ function searchTicket() {
       <div class="bg-white p-3 rounded border border-slate-200 space-y-1">
         <div class="font-bold text-slate-900">${escapeHtml(report.title)}</div>
         <p class="text-slate-600">${escapeHtml(report.description)}</p>
+        <div class="text-[11px] ${formatReportCoordinates(report) ? 'text-blue-700' : 'text-slate-500'}">
+          ${formatReportCoordinates(report) ? `GPS coordinates: ${escapeHtml(formatReportCoordinates(report))}` : 'GPS coordinates were not captured for this report.'}
+        </div>
         <div class="text-[11px] text-slate-500 pt-1">
           Assigned Engineer: <strong class="text-slate-800">${escapeHtml(report.assigned_to || 'Ramban Sub-Division')}</strong>
         </div>
@@ -1565,16 +1595,23 @@ function openReportModalAtPickedPoint() {
   }
   const { segmentId, lat, lon, placeLabel } = lastPickedMapPoint;
   openReportModal(segmentId);
-  pendingReportCoordinates = [lat, lon];
+  pendingReportLocation = {
+    latitude: lat,
+    longitude: lon,
+    accuracy_m: null,
+    captured_at: new Date().toISOString(),
+    source: 'map_pin'
+  };
   const chainageEl = document.getElementById('report-chainage');
   if (chainageEl && placeLabel) {
     chainageEl.value = placeLabel;
   }
   const gpsStatus = document.getElementById('report-gps-status');
   if (gpsStatus) {
-    gpsStatus.textContent = `Pinned from map (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+    gpsStatus.textContent = `Pinned from map (${lat.toFixed(6)}, ${lon.toFixed(6)}).`;
     gpsStatus.classList.remove('hidden');
   }
+  updateReportPhotoLocationStatus();
 }
 
 function openReportModal(preselectedSegmentId = null) {
@@ -1582,7 +1619,9 @@ function openReportModal(preselectedSegmentId = null) {
   if (!modal) return;
 
   resetRoadDamageDetection();
-  pendingReportCoordinates = null;
+  reportLocationRequestId += 1;
+  reportLocationRequest = null;
+  pendingReportLocation = null;
   const gpsStatus = document.getElementById('report-gps-status');
   if (gpsStatus) {
     gpsStatus.textContent = '';
@@ -1614,6 +1653,9 @@ function closeReportModal() {
   } else {
     modal.removeAttribute('open');
   }
+  reportLocationRequestId += 1;
+  reportLocationRequest = null;
+  pendingReportLocation = null;
   resetRoadDamageDetection();
 }
 
@@ -1660,43 +1702,119 @@ function applyReportPreset(preset) {
 }
 
 function useMyLocationForReport() {
+  requestReportLocation('device');
+}
+
+function requestReportLocation(source) {
   const gpsStatus = document.getElementById('report-gps-status');
-  if (!gpsStatus) return;
-  gpsStatus.classList.remove('hidden');
+  const requestId = ++reportLocationRequestId;
+  pendingReportLocation = null;
 
   if (!navigator.geolocation) {
-    gpsStatus.textContent = 'GPS not supported in this browser — using selected road corridor coordinates.';
-    return;
+    reportLocationRequest = Promise.resolve(null);
+    setReportLocationStatus('This browser does not support GPS location. You can still submit without coordinates.', true);
+    return reportLocationRequest;
   }
 
-  gpsStatus.textContent = 'Detecting your GPS location...';
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      const { latitude, longitude } = pos.coords;
-      pendingReportCoordinates = [latitude, longitude];
-      gpsStatus.textContent = `GPS captured (${latitude.toFixed(4)}, ${longitude.toFixed(4)}) — matched nearest corridor.`;
-
-      // Snap to nearest road corridor automatically
-      let nearest = null;
-      let bestDist = Infinity;
-      window.CIVIC_DATA.segments.forEach(s => {
-        const d = Math.hypot(s.center[0] - latitude, s.center[1] - longitude);
-        if (d < bestDist) {
-          bestDist = d;
-          nearest = s;
-        }
-      });
-      if (nearest) {
-        const districtEl = document.getElementById('report-district');
-        if (districtEl) districtEl.value = nearest.district;
-        updateReportRoadOptions(nearest.id);
-      }
-    },
-    () => {
-      gpsStatus.textContent = 'Location permission declined — using selected road corridor coordinates.';
-    },
-    { timeout: 6000 }
+  setReportLocationStatus(
+    source === 'photo' ? 'Requesting device location to attach to this photo and report...' : 'Detecting your GPS location...',
+    false
   );
+  reportLocationRequest = new Promise(resolve => {
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        if (requestId !== reportLocationRequestId) {
+          resolve(null);
+          return;
+        }
+        const { latitude, longitude, accuracy } = pos.coords;
+        pendingReportLocation = {
+          latitude,
+          longitude,
+          accuracy_m: Number.isFinite(accuracy) ? accuracy : null,
+          captured_at: new Date(pos.timestamp).toISOString(),
+          source
+        };
+        if (reportPhotoMeta) reportPhotoMeta.location = { ...pendingReportLocation };
+        updateReportPhotoLocationStatus();
+        const gpsMessage = `GPS captured: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}${Number.isFinite(accuracy) ? ` (±${Math.round(accuracy)} m)` : ''}.`;
+        if (gpsStatus) {
+          gpsStatus.textContent = `${gpsMessage} Nearest corridor selected.`;
+          gpsStatus.classList.remove('hidden');
+        }
+
+        let nearest = null;
+        let bestDist = Infinity;
+        window.CIVIC_DATA.segments.forEach(segment => {
+          const distance = Math.hypot(segment.center[0] - latitude, segment.center[1] - longitude);
+          if (distance < bestDist) {
+            bestDist = distance;
+            nearest = segment;
+          }
+        });
+        if (nearest) {
+          const districtEl = document.getElementById('report-district');
+          if (districtEl) districtEl.value = nearest.district;
+          updateReportRoadOptions(nearest.id);
+        }
+        resolve(pendingReportLocation);
+      },
+      error => {
+        if (requestId !== reportLocationRequestId) {
+          resolve(null);
+          return;
+        }
+        pendingReportLocation = null;
+        if (reportPhotoMeta) delete reportPhotoMeta.location;
+        const message = error.code === error.PERMISSION_DENIED
+          ? 'Location permission was denied. Allow location or use the GPS button; coordinates will be omitted if unavailable.'
+          : error.code === error.TIMEOUT
+            ? 'Could not get GPS before timeout. Try the GPS button again; coordinates will be omitted if unavailable.'
+            : 'Could not determine your location. Check device location settings or use the GPS button.';
+        setReportLocationStatus(message, true);
+        resolve(null);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  });
+  return reportLocationRequest;
+}
+
+function setReportLocationStatus(message, isError) {
+  const gpsStatus = document.getElementById('report-gps-status');
+  const photoStatus = document.getElementById('report-photo-location-status');
+  [gpsStatus, photoStatus].forEach(status => {
+    if (!status) return;
+    status.textContent = message;
+    status.classList.remove('hidden', 'text-rose-700', 'text-slate-600');
+    status.classList.add(isError ? 'text-rose-700' : 'text-slate-600');
+  });
+}
+
+function updateReportPhotoLocationStatus() {
+  const status = document.getElementById('report-photo-location-status');
+  if (!status) return;
+  if (!reportPhotoMeta) {
+    status.textContent = 'Photo location: not captured. Add a photo to request GPS, or use the GPS button below.';
+    status.classList.remove('text-rose-700');
+    status.classList.add('text-slate-600');
+    return;
+  }
+  const location = reportPhotoMeta.location || pendingReportLocation;
+  if (!location) return;
+  const accuracy = Number.isFinite(location.accuracy_m) ? ` (±${Math.round(location.accuracy_m)} m accuracy)` : '';
+  status.textContent = `Photo location attached to report: ${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}${accuracy}.`;
+  status.classList.remove('hidden', 'text-rose-700');
+  status.classList.add('text-slate-600');
+}
+
+function formatReportCoordinates(report) {
+  const location = report.photo_location || report;
+  const latitude = Number.isFinite(location.latitude) ? location.latitude : report.coordinates?.[0];
+  const longitude = Number.isFinite(location.longitude) ? location.longitude : report.coordinates?.[1];
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return '';
+  const accuracy = Number.isFinite(location.accuracy_m) ? ` (±${Math.round(location.accuracy_m)} m)` : '';
+  return `${latitude.toFixed(6)}, ${longitude.toFixed(6)}${accuracy}`;
 }
 
 function updateReportRoadOptions(preferredSegmentId = null) {
@@ -1734,6 +1852,7 @@ function initRoadDamageDetection() {
     }
 
     showRoadDamagePhoto(file);
+    requestReportLocation('photo');
   });
 
   analyzeButton.addEventListener('click', analyzeRoadDamagePhoto);
@@ -1768,7 +1887,8 @@ function showRoadDamagePhoto(file) {
   reportPhotoMeta = {
     file_name: file.name,
     file_size: file.size,
-    type: file.type
+    type: file.type,
+    location: null
   };
   const preview = document.getElementById('report-photo-preview');
   const previewWrap = document.getElementById('report-photo-preview-wrap');
@@ -1779,7 +1899,8 @@ function showRoadDamagePhoto(file) {
     previewWrap.classList.remove('hidden');
     previewWrap.classList.add('flex');
   }
-  setRoadDamagePhotoStatus('Photo ready. Analyzing locally; the photo is not uploaded.', false);
+  setRoadDamagePhotoStatus('Photo ready. Analyzing locally; the photo is not uploaded. GPS coordinates will be attached to the report if permission is granted.', false);
+  updateReportPhotoLocationStatus();
   window.setTimeout(analyzeRoadDamagePhoto, 50);
 }
 
@@ -1863,6 +1984,7 @@ async function captureReportCameraPhoto() {
     const input = document.getElementById('report-photo');
     if (input) input.value = '';
     showRoadDamagePhoto(file);
+    requestReportLocation('photo');
   } catch (error) {
     setRoadDamagePhotoStatus(error.message || 'Photo capture failed. Try again or choose a photo.', true);
   }
@@ -1921,6 +2043,7 @@ function resetRoadDamageDetection(clearInput = true) {
   reportPhotoUrl = null;
   reportPhotoDetection = null;
   reportPhotoMeta = null;
+  updateReportPhotoLocationStatus();
   setRoadDamagePhotoDetails(null);
   if (clearInput && input) input.value = '';
   if (preview) preview.removeAttribute('src');
@@ -2056,82 +2179,94 @@ async function analyzeRoadDamagePhoto() {
   }
 }
 
-function handleReportSubmit(e) {
+async function handleReportSubmit(e) {
   e.preventDefault();
-  const title = document.getElementById('report-title').value.trim();
-  const district = document.getElementById('report-district').value;
-  const type = document.getElementById('report-type').value;
-  const segmentId = document.getElementById('report-road-segment').value || 'SEG-JK-001';
-  const chainage = document.getElementById('report-chainage').value.trim() || 'Reported Location';
-  const severity = document.getElementById('report-severity').value;
-  const citizen = document.getElementById('report-citizen').value.trim() || 'Anonymous Citizen';
-  const desc = document.getElementById('report-desc').value.trim();
-  const isRepeat = document.getElementById('report-repeat').checked;
+  const submitButton = e.currentTarget.querySelector('button[type="submit"]');
+  if (submitButton) submitButton.disabled = true;
+  try {
+    if (reportLocationRequest) await reportLocationRequest;
 
-  const linkedSegment = window.CIVIC_DATA.segments.find(s => s.id === segmentId) || window.CIVIC_DATA.segments[0];
+    const title = document.getElementById('report-title').value.trim();
+    const district = document.getElementById('report-district').value;
+    const type = document.getElementById('report-type').value;
+    const segmentId = document.getElementById('report-road-segment').value || 'SEG-JK-001';
+    const chainage = document.getElementById('report-chainage').value.trim() || 'Reported Location';
+    const severity = document.getElementById('report-severity').value;
+    const citizen = document.getElementById('report-citizen').value.trim() || 'Anonymous Citizen';
+    const desc = document.getElementById('report-desc').value.trim();
+    const isRepeat = document.getElementById('report-repeat').checked;
+    const linkedSegment = window.CIVIC_DATA.segments.find(s => s.id === segmentId) || window.CIVIC_DATA.segments[0];
+    const newTicketId = `JK-PWD-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+    const location = pendingReportLocation;
+    const coordinates = location ? [location.latitude, location.longitude] : null;
+    const photoLocation = reportPhotoMeta && location ? { ...location } : null;
 
-  const newTicketId = `JK-PWD-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-  const coords = pendingReportCoordinates || [
-    linkedSegment.center[0] + (Math.random() - 0.5) * 0.01,
-    linkedSegment.center[1] + (Math.random() - 0.5) * 0.01
-  ];
+    const newReport = {
+      id: newTicketId,
+      title,
+      type,
+      district,
+      road_segment_id: segmentId,
+      road_name: linkedSegment.name,
+      chainage,
+      coordinates,
+      latitude: location ? location.latitude : null,
+      longitude: location ? location.longitude : null,
+      location_accuracy_m: location ? location.accuracy_m : null,
+      location_captured_at: location ? location.captured_at : null,
+      ...(photoLocation ? { photo_location: photoLocation } : {}),
+      severity,
+      status: "Active",
+      reported_date: new Date().toISOString(),
+      citizen_name: citizen,
+      citizen_role: "Citizen Contributor",
+      description: desc,
+      is_repeat_damage: isRepeat,
+      recurrence_note: isRepeat ? "Citizen indicated recurring failure after prior patching." : "",
+      upvotes: 1,
+      inspector_notes: "Auto-triaged into CivicPulse PWD inspection queue.",
+      assigned_to: `${district} R&B Divisional Unit`,
+      ...(reportPhotoDetection ? { photo_detection: reportPhotoDetection } : {})
+    };
 
-  const newReport = {
-    id: newTicketId,
-    title,
-    type,
-    district,
-    road_segment_id: segmentId,
-    road_name: linkedSegment.name,
-    chainage,
-    coordinates: coords,
-    severity,
-    status: "Active",
-    reported_date: new Date().toISOString(),
-    citizen_name: citizen,
-    citizen_role: "Citizen Contributor",
-    description: desc,
-    is_repeat_damage: isRepeat,
-    recurrence_note: isRepeat ? "Citizen indicated recurring failure after prior patching." : "",
-    upvotes: 1,
-    inspector_notes: "Auto-triaged into CivicPulse PWD inspection queue.",
-    assigned_to: `${district} R&B Divisional Unit`,
-    ...(reportPhotoDetection ? { photo_detection: reportPhotoDetection } : {})
-  };
+    if (window.location.protocol.startsWith('http')) {
+      const response = await fetch('/api/reports', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newReport)
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `Report request failed (${response.status}).`);
+      Object.assign(newReport, result.report);
+    }
 
-  // Add to shared records
-  window.CIVIC_DATA.citizen_reports.unshift(newReport);
-  recentSubmittedTickets.unshift(newTicketId);
-  linkedSegment.previous_pothole_reports_count = (linkedSegment.previous_pothole_reports_count || 0) + 1;
-  if (isRepeat) {
-    linkedSegment.repeated_damage_count = (linkedSegment.repeated_damage_count || 0) + 1;
-    linkedSegment.is_recurrence_hotspot = true;
+    window.CIVIC_DATA.citizen_reports.unshift(newReport);
+    recentSubmittedTickets.unshift(newTicketId);
+    linkedSegment.previous_pothole_reports_count = (linkedSegment.previous_pothole_reports_count || 0) + 1;
+    if (isRepeat) {
+      linkedSegment.repeated_damage_count = (linkedSegment.repeated_damage_count || 0) + 1;
+      linkedSegment.is_recurrence_hotspot = true;
+    }
+
+    closeReportModal();
+    document.getElementById('form-report-damage').reset();
+    resetRoadDamageDetection();
+
+    updateMapLayers();
+    renderPotholeTable();
+    renderHotspotsList();
+    renderCitizenFeed();
+    renderRecentSubmittedTickets();
+    updateHeroKpis();
+
+    alertToast(`Report submitted! Ticket ID: ${newTicketId}`);
+    switchTab('citizen-portal');
+    viewTicketDirect(newTicketId);
+  } catch (error) {
+    alertToast(`Report was not submitted: ${error.message || 'Check your connection and try again.'}`);
+  } finally {
+    if (submitButton) submitButton.disabled = false;
   }
-
-  // Sync to Python REST backend when running via server.py (non-blocking)
-  if (window.location.protocol.startsWith('http')) {
-    fetch('/api/reports', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newReport)
-    }).catch(() => {});
-  }
-
-  closeReportModal();
-  document.getElementById('form-report-damage').reset();
-  resetRoadDamageDetection();
-
-  // Refresh views
-  updateMapLayers();
-  renderPotholeTable();
-  renderHotspotsList();
-  renderCitizenFeed();
-  renderRecentSubmittedTickets();
-  updateHeroKpis();
-
-  alertToast(`Report submitted! Ticket ID: ${newTicketId}`);
-  switchTab('citizen-portal');
-  viewTicketDirect(newTicketId);
 }
 
 // ==========================================

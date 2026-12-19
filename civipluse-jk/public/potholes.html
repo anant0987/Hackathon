@@ -357,12 +357,13 @@
           <div class="flex items-start justify-between gap-3">
             <div>
               <h2 id="report-photo-title" class="font-bold text-slate-800">Automated photo triage <span class="badge-demo-pill ml-1">Simulated demo</span></h2>
-              <p class="mt-1 text-[11px] leading-relaxed text-slate-600">Choose a road photo for a local visual-signal demo. It is not a trained detector; confirm details yourself. The photo stays on this device.</p>
+              <p class="mt-1 text-[11px] leading-relaxed text-slate-600">Choose a road photo for a local visual-signal demo. It is not a trained detector; confirm details yourself. The photo stays on this device. We will request your location to attach GPS coordinates to this report; your browser may ask permission.</p>
             </div>
             <i data-lucide="scan-line" class="w-5 h-5 text-blue-700 shrink-0" aria-hidden="true"></i>
           </div>
           <label for="report-photo" class="block font-semibold text-slate-700">Road photo <span class="text-slate-400 font-normal">(optional, up to 8 MB)</span></label>
           <input id="report-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:font-semibold file:text-blue-700 hover:file:bg-blue-100">
+          <p id="report-photo-location-status" class="text-[11px] text-slate-600" aria-live="polite">Photo location: not captured. Add a photo to request GPS, or use the GPS button below.</p>
           <div class="flex items-center gap-2">
             <button type="button" id="open-report-camera" class="rounded-lg border border-blue-200 bg-white px-3 py-2 text-[11px] font-semibold text-blue-800 hover:bg-blue-100">Take live photo</button>
             <span class="text-[10px] text-slate-500">Camera access requires permission and HTTPS or localhost.</span>

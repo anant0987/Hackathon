@@ -63,6 +63,56 @@ def find_nearest_segment(lat, lon):
     return best_seg, round(best_dist, 2)
 
 
+def parse_report_location(payload):
+    coordinates = payload.get("coordinates")
+    if coordinates is None and (
+        payload.get("latitude") is not None or payload.get("longitude") is not None
+    ):
+        coordinates = [payload.get("latitude"), payload.get("longitude")]
+    if coordinates is None:
+        return None
+    if not isinstance(coordinates, (list, tuple)) or len(coordinates) != 2:
+        raise ValueError("'coordinates' must contain latitude and longitude.")
+
+    latitude, longitude = coordinates
+    if isinstance(latitude, bool) or isinstance(longitude, bool):
+        raise ValueError("Coordinates must be valid numeric latitude and longitude.")
+    try:
+        latitude = float(latitude)
+        longitude = float(longitude)
+    except (TypeError, ValueError):
+        raise ValueError("Coordinates must be valid numeric latitude and longitude.")
+    if (
+        not math.isfinite(latitude)
+        or not math.isfinite(longitude)
+        or not -90 <= latitude <= 90
+        or not -180 <= longitude <= 180
+    ):
+        raise ValueError("Coordinates are outside valid latitude/longitude ranges.")
+
+    accuracy = payload.get("location_accuracy_m")
+    if accuracy is not None:
+        if isinstance(accuracy, bool):
+            raise ValueError("'location_accuracy_m' must be a non-negative number.")
+        try:
+            accuracy = float(accuracy)
+        except (TypeError, ValueError):
+            raise ValueError("'location_accuracy_m' must be a non-negative number.")
+        if not math.isfinite(accuracy) or accuracy < 0:
+            raise ValueError("'location_accuracy_m' must be a non-negative number.")
+
+    return {
+        "coordinates": [latitude, longitude],
+        "latitude": latitude,
+        "longitude": longitude,
+        "accuracy_m": accuracy,
+        "captured_at": str(payload.get("location_captured_at", ""))[:40] or None,
+        "source": str(payload.get("photo_location", {}).get("source", "device"))[:20]
+        if isinstance(payload.get("photo_location"), dict)
+        else "device",
+    }
+
+
 def query_nominatim(endpoint, params):
     """Query OpenStreetMap Nominatim API with short timeout; return None if offline."""
     qs = urllib.parse.urlencode(params)
@@ -370,6 +420,11 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             if not title or not description:
                 self.send_json_response(400, {"error": "Both 'title' and 'description' are required."})
                 return
+            try:
+                location = parse_report_location(payload)
+            except ValueError as error:
+                self.send_json_response(400, {"error": str(error)})
+                return
 
             seg_id = payload.get("road_segment_id", "SEG-JK-001")
             linked = next((s for s in IN_MEMORY_STORE["segments"] if s["id"] == seg_id), IN_MEMORY_STORE["segments"][0])
@@ -384,6 +439,11 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 "road_segment_id": linked["id"],
                 "road_name": linked["name"],
                 "chainage": payload.get("chainage", "Reported Location"),
+                "coordinates": location["coordinates"] if location else None,
+                "latitude": location["latitude"] if location else None,
+                "longitude": location["longitude"] if location else None,
+                "location_accuracy_m": location["accuracy_m"] if location else None,
+                "location_captured_at": location["captured_at"] if location else None,
                 "severity": payload.get("severity", "Moderate"),
                 "status": "Active",
                 "reported_date": datetime.now().isoformat(),
@@ -392,6 +452,8 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 "is_repeat_damage": is_repeat,
                 "upvotes": 1,
             }
+            if location and payload.get("photo_location"):
+                report["photo_location"] = location
             photo_detection = payload.get("photo_detection")
             if isinstance(photo_detection, dict):
                 signal_score = photo_detection.get("signal_score")
