@@ -2007,7 +2007,7 @@ function showRoadDamagePhoto(file) {
     previewWrap.classList.remove('hidden');
     previewWrap.classList.add('flex');
   }
-  setRoadDamagePhotoStatus('Photo ready. Analyzing locally; the photo is not uploaded. GPS coordinates will be attached to the report if permission is granted.', false);
+  setRoadDamagePhotoStatus('Photo ready. Sending to local RDD2022 RF-DETR-Nano model for analysis...', false);
   updateReportPhotoLocationStatus();
   window.setTimeout(analyzeRoadDamagePhoto, 50);
 }
@@ -2115,11 +2115,97 @@ function setRoadDamagePhotoDetails(detection) {
     return;
   }
 
+  const isRealModel = detection.method === 'rdd2022_rfdetr_nano';
   const severityClass = detection.suggested_severity === 'High'
     ? 'text-rose-700 bg-rose-50 border-rose-200'
     : detection.suggested_severity === 'Moderate'
       ? 'text-amber-700 bg-amber-50 border-amber-200'
       : 'text-emerald-700 bg-emerald-50 border-emerald-200';
+
+  if (isRealModel) {
+    const classBadgeColors = {
+      pothole: 'bg-rose-100 text-rose-800 border-rose-200',
+      alligator_crack: 'bg-orange-100 text-orange-800 border-orange-200',
+      transverse_crack: 'bg-amber-100 text-amber-800 border-amber-200',
+      longitudinal_crack: 'bg-blue-100 text-blue-800 border-blue-200'
+    };
+    const detections = Array.isArray(detection.detections) ? detection.detections : [];
+    const annotatedHtml = detection.annotated_image_data_url
+      ? `
+        <div class="mt-2 overflow-hidden rounded-lg border border-slate-200 bg-slate-950">
+          <img src="${escapeHtml(detection.annotated_image_data_url)}" alt="Annotated road damage detection preview" class="max-h-64 w-full object-contain">
+        </div>
+      `
+      : '';
+
+    const detectionsListHtml = detections.length > 0
+      ? `
+        <div class="mt-2 space-y-1.5">
+          <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Detected Regions (${detections.length})</div>
+          <ul class="space-y-1">
+            ${detections.slice(0, 8).map(item => {
+              const badge = classBadgeColors[item.class_key] || 'bg-slate-100 text-slate-700 border-slate-200';
+              const viewNote = item.tta_views > 1 ? ` · ${item.views_agreed}/${item.tta_views} views` : '';
+              return `
+                <li class="flex items-center justify-between gap-2 rounded border px-2 py-1 text-[11px] ${badge}">
+                  <span class="font-semibold">${escapeHtml(item.label)} <span class="opacity-75">(${escapeHtml(item.code || '')})</span></span>
+                  <span class="font-mono font-bold">${escapeHtml(item.confidence_percent)}%${escapeHtml(viewNote)} · ${escapeHtml(item.area_percent)}% area</span>
+                </li>
+              `;
+            }).join('')}
+          </ul>
+          ${detections.length > 8 ? `<p class="text-[10px] text-slate-500">+ ${detections.length - 8} additional detected region(s).</p>` : ''}
+        </div>
+      `
+      : '';
+
+    const warnings = Array.isArray(detection.quality_warnings) ? detection.quality_warnings : [];
+    const warningsHtml = warnings.length > 0
+      ? `
+        <div class="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900">
+          <strong class="font-semibold">Photo quality tip:</strong>
+          <ul class="mt-1 list-disc pl-4 space-y-0.5">
+            ${warnings.map(warning => `<li>${escapeHtml(warning)}</li>`).join('')}
+          </ul>
+        </div>
+      `
+      : '';
+
+    const verdictBannerHtml = detection.damage_detected
+      ? `
+        <div class="mb-2 flex items-center justify-between gap-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
+          <span>Road Damage Detected — ${escapeHtml(detection.primary_label || 'Surface Damage')} (${escapeHtml(detection.detection_count)} region${detection.detection_count === 1 ? '' : 's'})</span>
+          <span class="rounded border px-2 py-0.5 text-[10px] font-bold ${severityClass}">${escapeHtml(detection.suggested_severity)} severity</span>
+        </div>
+      `
+      : `
+        <div class="mb-2 flex items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
+          <span>No Road Damage Detected</span>
+          <span class="rounded border border-emerald-300 bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-700">Road looks clear</span>
+        </div>
+      `;
+
+    const modeText = detection.mode === 'accurate_tta' ? '2-view TTA (WBF)' : 'Fast single-pass';
+    const peakScore = Number.isFinite(detection.peak_raw_confidence) ? `${escapeHtml(detection.peak_raw_confidence)}%` : '0%';
+    details.innerHTML = `
+      ${verdictBannerHtml}
+      ${annotatedHtml}
+      <dl class="mt-2 grid grid-cols-2 gap-2 text-[11px]">
+        <div><dt class="text-slate-500">Model verdict</dt><dd class="font-semibold text-slate-800">${escapeHtml(detection.label)}</dd></div>
+        <div><dt class="text-slate-500">${detection.damage_detected ? 'Top confidence' : 'Peak raw signal'}</dt><dd class="font-semibold text-slate-800">${detection.damage_detected ? `${escapeHtml(detection.confidence_score)}%` : peakScore}</dd></div>
+        <div><dt class="text-slate-500">Inference mode</dt><dd class="font-semibold text-slate-800">${escapeHtml(modeText)}</dd></div>
+        <div><dt class="text-slate-500">Processing time</dt><dd class="font-semibold text-slate-800">${escapeHtml(Math.round(detection.inference_time_ms || 0))} ms</dd></div>
+        <div><dt class="text-slate-500">Image size</dt><dd class="font-semibold text-slate-800">${escapeHtml(detection.width)} x ${escapeHtml(detection.height)} px</dd></div>
+        <div><dt class="text-slate-500">File</dt><dd class="truncate font-semibold text-slate-800" title="${escapeHtml(detection.file_name)}">${escapeHtml(detection.file_name)}</dd></div>
+      </dl>
+      ${detectionsListHtml}
+      ${warningsHtml}
+      <p class="mt-2 border-t border-slate-200 pt-2 text-[11px] text-slate-600">${escapeHtml(detection.recommendation)}</p>
+      <p class="mt-1 text-[10px] text-slate-500">${escapeHtml(detection.disclaimer || 'No vision model is 100% accurate; please verify before submitting.')}</p>
+    `;
+    details.classList.remove('hidden');
+    return;
+  }
 
   details.innerHTML = `
     <div class="flex items-center justify-between gap-2">
@@ -2219,6 +2305,17 @@ function scoreRoadDamageCanvas(canvas, width, height, fileName) {
   };
 }
 
+function encodeImageElementAsJpeg(image, maxSide = 1600, quality = 0.88) {
+  const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Image encoding is unavailable in this browser.');
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', quality);
+}
+
 async function analyzeRoadDamagePhoto() {
   if (!reportPhotoUrl) {
     setRoadDamagePhotoStatus('Choose a road photo first.', true);
@@ -2228,8 +2325,9 @@ async function analyzeRoadDamagePhoto() {
   const analyzeButton = document.getElementById('analyze-report-photo');
   if (analyzeButton) {
     analyzeButton.disabled = true;
-    analyzeButton.textContent = 'Analyzing locally...';
+    analyzeButton.textContent = 'Analyzing with AI model...';
   }
+  setRoadDamagePhotoStatus('Running local RDD2022 RF-DETR-Nano model (2-view TTA)... first run may take ~15-20s to load weights.', false);
 
   try {
     const image = new Image();
@@ -2239,47 +2337,56 @@ async function analyzeRoadDamagePhoto() {
       image.src = reportPhotoUrl;
     });
 
-    const canvas = document.createElement('canvas');
-    const scale = Math.min(1, 128 / Math.max(image.naturalWidth, image.naturalHeight));
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (!context) throw new Error('Local image analysis is unavailable in this browser.');
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    if (!window.location.protocol.startsWith('http')) {
+      throw new Error('Open CivicPulse through its local server (http://127.0.0.1:8080) to run the road-damage AI model.');
+    }
 
-    const detection = scoreRoadDamageCanvas(
-      canvas,
-      image.naturalWidth,
-      image.naturalHeight,
-      reportPhotoMeta ? reportPhotoMeta.file_name : 'Road photo'
-    );
-    const likelyDamage = detection.signal_score >= 58;
-    const signalScore = detection.signal_score;
-    const recommendation = likelyDamage
-      ? 'Review the photo, add the exact location and landmark, and confirm the hazard type and severity before submitting.'
-      : 'No strong surface-damage pattern was detected. Upload a clearer close-up from directly above or report the visible issue manually.';
-    reportPhotoDetection = { ...detection, recommendation };
+    const imageDataUrl = encodeImageElementAsJpeg(image, 1600, 0.88);
+    const response = await civicApiFetch('/api/analyze-road-photo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        image_data_url: imageDataUrl,
+        mode: 'accurate',
+        file_name: reportPhotoMeta ? reportPhotoMeta.file_name : 'Road photo',
+        include_annotated_image: true
+      })
+    });
+    const detection = await response.json();
+    if (!response.ok) {
+      throw new Error(detection.error || `Photo analysis failed (${response.status}).`);
+    }
+
+    reportPhotoDetection = detection;
     setRoadDamagePhotoDetails(reportPhotoDetection);
 
-    if (likelyDamage) {
+    if (detection.damage_detected) {
       const title = document.getElementById('report-title');
       const type = document.getElementById('report-type');
       const severity = document.getElementById('report-severity');
       const description = document.getElementById('report-desc');
-      if (title && !title.value.trim()) title.value = 'Possible road surface damage detected';
-      if (type) type.value = 'Pothole / Road Damage';
-      if (severity && signalScore >= 75) severity.value = 'High';
+      if (title && !title.value.trim()) title.value = detection.label;
+      if (type && detection.suggested_report_type) type.value = detection.suggested_report_type;
+      if (severity && detection.suggested_severity) severity.value = detection.suggested_severity;
       if (description && !description.value.trim()) {
-        description.value = 'Photo triage flagged possible surface damage. Please verify the issue and its severity.';
+        const summaryClasses = Object.entries(detection.class_counts || {})
+          .map(([key, count]) => `${count} ${key.replace(/_/g, ' ')}`)
+          .join(', ');
+        description.value = `Local RDD2022 RF-DETR-Nano flagged ${summaryClasses || detection.label} (top confidence ${detection.confidence_score}%). Please verify visually before dispatch.`;
       }
+      setRoadDamagePhotoStatus(
+        `${detection.label} · Top model confidence: ${detection.confidence_score}% (${Math.round(detection.inference_time_ms || 0)} ms). Verify the highlighted box(es) before submitting.`,
+        false
+      );
+    } else {
+      setRoadDamagePhotoStatus(
+        `No RDD2022 road damage detected (${Math.round(detection.inference_time_ms || 0)} ms). Review any photo-quality tips below or submit manually if damage is visible.`,
+        false
+      );
     }
-
-    setRoadDamagePhotoStatus(
-      `${detection.label}. Demo signal: ${signalScore}/100 (not an accuracy or confidence score). Review the photo and confirm or edit the report before submitting.`,
-      false
-    );
   } catch (error) {
     reportPhotoDetection = null;
+    setRoadDamagePhotoDetails(null);
     setRoadDamagePhotoStatus(error.message || 'Photo analysis failed. Try another image.', true);
   } finally {
     if (analyzeButton) {
@@ -2406,9 +2513,9 @@ async function startAutomaticRoadMonitor() {
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
     );
-    automaticRoadMonitor.scanTimerId = window.setInterval(scanAutomaticRoadFrame, 750);
+    automaticRoadMonitor.scanTimerId = window.setInterval(scanAutomaticRoadFrame, 2000);
     setRoadMonitorState('Monitoring');
-    setRoadMonitorMessage('Scanning frames locally about every 0.75 seconds. Possible detections are auto-submitted for staff review.');
+    setRoadMonitorMessage('Scanning frames with local RDD2022 RF-DETR-Nano about every 2 seconds. Verified triggers are auto-submitted for staff review.');
   } catch (error) {
     stopAutomaticRoadMonitor();
     setRoadMonitorState('Not connected');
@@ -2488,44 +2595,55 @@ async function scanAutomaticRoadFrame() {
 
   automaticRoadMonitor.processing = true;
   try {
-    const scale = Math.min(1, 128 / Math.max(video.videoWidth, video.videoHeight));
-    const analysisCanvas = document.createElement('canvas');
-    analysisCanvas.width = Math.max(1, Math.round(video.videoWidth * scale));
-    analysisCanvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-    const analysisContext = analysisCanvas.getContext('2d', { willReadFrequently: true });
-    if (!analysisContext) throw new Error('Camera frame analysis is unavailable.');
-    analysisContext.drawImage(video, 0, 0, analysisCanvas.width, analysisCanvas.height);
-    const detection = scoreRoadDamageCanvas(analysisCanvas, video.videoWidth, video.videoHeight, 'Live camera frame');
-    if (detection.signal_score < 72) {
-      setRoadMonitorMessage(`Last frame: no trigger (demo signal ${detection.signal_score}/100).`);
-      return;
-    }
-    if (Date.now() - automaticRoadMonitor.lastDetectionAt < 20000) {
-      setRoadMonitorMessage('Possible damage seen; waiting briefly to avoid repeated frame reports.');
-      return;
-    }
-
-    automaticRoadMonitor.lastDetectionAt = Date.now();
-    const nearest = findNearestLocalCorridor(location.latitude, location.longitude);
     const captureCanvas = document.createElement('canvas');
     const captureScale = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
     captureCanvas.width = Math.max(1, Math.round(video.videoWidth * captureScale));
     captureCanvas.height = Math.max(1, Math.round(video.videoHeight * captureScale));
     const captureContext = captureCanvas.getContext('2d');
-    if (!captureContext) throw new Error('Could not capture the detected camera frame.');
+    if (!captureContext) throw new Error('Could not capture the camera frame.');
     captureContext.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height);
-    const photoDataUrl = captureCanvas.toDataURL('image/jpeg', 0.72);
+    const photoDataUrl = captureCanvas.toDataURL('image/jpeg', 0.78);
+
+    const analyzeResponse = await civicApiFetch('/api/analyze-road-photo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        image_data_url: photoDataUrl,
+        mode: 'fast',
+        file_name: 'Live camera frame',
+        include_annotated_image: false
+      })
+    });
+    const detection = await analyzeResponse.json();
+    if (!analyzeResponse.ok) {
+      throw new Error(detection.error || `Camera frame analysis failed (${analyzeResponse.status}).`);
+    }
+
+    if (!detection.damage_detected || detection.confidence_score < 25) {
+      setRoadMonitorMessage(`Last frame: no road damage detected (peak signal ${detection.peak_raw_confidence ?? 0}%, ${Math.round(detection.inference_time_ms || 0)} ms).`);
+      return;
+    }
+    if (Date.now() - automaticRoadMonitor.lastDetectionAt < 20000) {
+      setRoadMonitorMessage(`${detection.label} (${detection.confidence_score}%); waiting briefly to avoid repeated frame reports.`);
+      return;
+    }
+
+    automaticRoadMonitor.lastDetectionAt = Date.now();
+    const nearest = findNearestLocalCorridor(location.latitude, location.longitude);
     const detectedAt = new Date().toISOString();
+    const summaryClasses = Object.entries(detection.class_counts || {})
+      .map(([key, count]) => `${count} ${key.replace(/_/g, ' ')}`)
+      .join(', ');
     const reportPayload = {
-      title: 'Automatic camera: possible road surface damage',
-      type: 'Road Surface Damage (Unclassified)',
+      title: `Automatic camera: ${detection.label}`,
+      type: detection.primary_label || 'Road Surface Damage (Unclassified)',
       district: nearest.district,
       road_segment_id: nearest.id,
       road_name: nearest.name,
       area_name: `${nearest.short_name}, ${nearest.district}`,
       chainage: 'Automatic camera detection',
-      severity: detection.signal_score >= 85 ? 'High' : 'Moderate',
-      description: 'Unverified demo visual heuristic flagged possible road-surface damage. Engineer review required.',
+      severity: detection.suggested_severity || 'Moderate',
+      description: `Local RDD2022 RF-DETR-Nano detected ${summaryClasses || detection.label} (top confidence ${detection.confidence_score}%). Engineer review required.`,
       auto_detected: true,
       detected_at: detectedAt,
       coordinates: [location.latitude, location.longitude],
@@ -2613,7 +2731,21 @@ async function handleReportSubmit(e) {
       upvotes: 1,
       inspector_notes: "Auto-triaged into CivicPulse PWD inspection queue.",
       assigned_to: `${district} R&B Divisional Unit`,
-      ...(reportPhotoDetection ? { photo_detection: reportPhotoDetection } : {})
+      ...(reportPhotoDetection ? {
+        photo_detection: {
+          method: reportPhotoDetection.method,
+          model_version: reportPhotoDetection.model_version,
+          mode: reportPhotoDetection.mode,
+          label: reportPhotoDetection.label,
+          primary_class: reportPhotoDetection.primary_class,
+          primary_label: reportPhotoDetection.primary_label,
+          detection_count: reportPhotoDetection.detection_count,
+          class_counts: reportPhotoDetection.class_counts,
+          confidence_score: reportPhotoDetection.confidence_score,
+          signal_score: reportPhotoDetection.signal_score,
+          analyzed_at: reportPhotoDetection.analyzed_at
+        }
+      } : {})
     };
 
     if (window.location.protocol.startsWith('http')) {

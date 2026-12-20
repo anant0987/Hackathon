@@ -38,6 +38,12 @@ from datetime import datetime
 from risk_engine import RiskEngine
 from ml_model_bridge import RoadRiskMLBridge
 from corridors_data import get_initial_store
+from road_damage_detector import (
+    MAX_ANALYZE_IMAGE_BYTES,
+    MODEL_METHOD as ROAD_DAMAGE_MODEL_METHOD,
+    decode_image_data_url,
+    get_road_damage_detector,
+)
 
 PORT = int(os.environ.get("CIVICPULSE_PORT", 8080))
 PUBLIC_DIR = Path(__file__).parent / "public"
@@ -46,6 +52,7 @@ REPORT_PHOTO_DIR = DATA_DIR / "road-report-photos"
 AUTO_REPORT_DB_PATH = DATA_DIR / "automatic_reports.sqlite3"
 SECURITY_DB_PATH = DATA_DIR / "civicpulse_security.sqlite3"
 MAX_REQUEST_BODY_BYTES = 3 * 1024 * 1024
+MAX_ANALYZE_REQUEST_BODY_BYTES = 12 * 1024 * 1024
 MAX_REPORT_PHOTO_BYTES = 2 * 1024 * 1024
 SESSION_TTL_SECONDS = 12 * 60 * 60
 COOKIE_SECURE = os.environ.get("CIVICPULSE_COOKIE_SECURE", "").lower() == "true"
@@ -621,7 +628,8 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 "active_model": "RULE_BASED_DEMO_ASSESSMENT",
                 "swappable_ml_ready": True,
                 "supported_formats": [".pkl", ".onnx", ".joblib"],
-                "notice": "Simulated predictions for hackathon demo. Not certified government forecasts."
+                "road_damage_detector": get_road_damage_detector().get_status(),
+                "notice": "Corridor risk forecasts are simulated for demo; road-photo analysis uses local RDD2022 RF-DETR-Nano when available."
             })
             return
 
@@ -918,8 +926,14 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             if content_length < 0:
                 self.send_json_response(400, {"error": "Invalid Content-Length."})
                 return
-            if content_length > MAX_REQUEST_BODY_BYTES:
-                self.send_json_response(413, {"error": "Request body exceeds the 3 MB limit."})
+            max_body_bytes = (
+                MAX_ANALYZE_REQUEST_BODY_BYTES
+                if path == "/api/analyze-road-photo"
+                else MAX_REQUEST_BODY_BYTES
+            )
+            if content_length > max_body_bytes:
+                limit_mb = max_body_bytes // (1024 * 1024)
+                self.send_json_response(413, {"error": f"Request body exceeds the {limit_mb} MB limit."})
                 return
             raw_body = self.rfile.read(content_length) if content_length > 0 else b"{}"
             payload = json.loads(raw_body.decode("utf-8"))
@@ -1203,6 +1217,61 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json_response(200, {"user": public_user(updated)})
             return
 
+        if path == "/api/analyze-road-photo":
+            user = self.require_user(csrf=True)
+            if not user:
+                return
+            retry_after = rate_limit_key(f"analyze-photo:{user['id']}", 60, 60)
+            if retry_after:
+                self.send_json_response(
+                    429,
+                    {"error": "Too many photo analysis requests. Please wait a moment."},
+                    {"Retry-After": str(retry_after)},
+                )
+                return
+            try:
+                image_bytes, _ = decode_image_data_url(
+                    payload.get("image_data_url"),
+                    max_bytes=MAX_ANALYZE_IMAGE_BYTES,
+                )
+            except ValueError as error:
+                self.send_json_response(400, {"error": str(error)})
+                return
+            mode = payload.get("mode", "accurate")
+            if mode not in ("accurate", "fast"):
+                mode = "accurate"
+            file_name = str(payload.get("file_name", "Road photo"))[:120]
+            include_annotated = payload.get("include_annotated_image", True) is not False
+            detector = get_road_damage_detector()
+            try:
+                result = detector.analyze_image_bytes(
+                    image_bytes,
+                    mode=mode,
+                    file_name=file_name,
+                    include_annotated_image=include_annotated,
+                )
+            except ValueError as error:
+                self.send_json_response(400, {"error": str(error)})
+                return
+            except RuntimeError as error:
+                self.send_json_response(503, {"error": str(error)})
+                return
+            except Exception as error:
+                self.send_json_response(500, {"error": f"Road-damage analysis failed: {error}"})
+                return
+            write_audit_entry(
+                user,
+                "photo.analyze",
+                {
+                    "method": result["method"],
+                    "mode": result["mode"],
+                    "detection_count": result["detection_count"],
+                    "damage_detected": result["damage_detected"],
+                },
+            )
+            self.send_json_response(200, result)
+            return
+
         if path in ("/api/reports",) or path.startswith("/api/reports/"):
             user = self.require_user(csrf=True)
             if not user:
@@ -1269,8 +1338,30 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 if not isinstance(detection, dict):
                     self.send_json_response(400, {"error": "Automatic reports require detection metadata."})
                     return
+                is_real_detector = detection.get("method") == ROAD_DAMAGE_MODEL_METHOD
                 signal_score = detection.get("signal_score")
-                if (
+                if is_real_detector:
+                    det_count = detection.get("detection_count", 0)
+                    conf_score = detection.get("confidence_score", 0)
+                    valid_real = (
+                        isinstance(det_count, int)
+                        and not isinstance(det_count, bool)
+                        and det_count >= 1
+                        and isinstance(conf_score, (int, float))
+                        and not isinstance(conf_score, bool)
+                        and math.isfinite(conf_score)
+                        and conf_score >= 25
+                    )
+                    if not valid_real:
+                        self.send_json_response(400, {"error": "Automatic reports require a model detection with at least 25% confidence."})
+                        return
+                    if (
+                        not isinstance(signal_score, (int, float))
+                        or isinstance(signal_score, bool)
+                        or not math.isfinite(signal_score)
+                    ):
+                        signal_score = conf_score
+                elif (
                     not isinstance(signal_score, (int, float))
                     or isinstance(signal_score, bool)
                     or not math.isfinite(signal_score)
@@ -1395,9 +1486,10 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 "assigned_to": assigned_to,
             }
             if auto_detected and location:
+                is_real_auto = isinstance(detection, dict) and detection.get("method") == ROAD_DAMAGE_MODEL_METHOD
                 report.update({
                     "auto_detected": True,
-                    "detection_method": "simulated_visual_heuristic",
+                    "detection_method": ROAD_DAMAGE_MODEL_METHOD if is_real_auto else "simulated_visual_heuristic",
                     "sightings_count": 1,
                     "last_seen_at": detected_at,
                     "assignment_reason": "Routed by GPS to the nearest monitored corridor and district R&B division.",
@@ -1413,7 +1505,42 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             photo_detection = detection
             if isinstance(photo_detection, dict):
                 signal_score = photo_detection.get("signal_score")
-                if (
+                if photo_detection.get("method") == ROAD_DAMAGE_MODEL_METHOD:
+                    conf_score = photo_detection.get("confidence_score")
+                    if (
+                        isinstance(conf_score, (int, float))
+                        and not isinstance(conf_score, bool)
+                        and math.isfinite(conf_score)
+                        and 0 <= conf_score <= 100
+                    ):
+                        safe_signal = (
+                            round(signal_score)
+                            if isinstance(signal_score, (int, float)) and not isinstance(signal_score, bool) and 0 <= signal_score <= 100
+                            else round(conf_score)
+                        )
+                        raw_counts = photo_detection.get("class_counts")
+                        safe_counts = {}
+                        if isinstance(raw_counts, dict):
+                            for key, val in raw_counts.items():
+                                if isinstance(key, str) and isinstance(val, int) and not isinstance(val, bool) and val >= 0:
+                                    safe_counts[key[:40]] = min(val, 500)
+                        det_count = photo_detection.get("detection_count", 0)
+                        if not isinstance(det_count, int) or isinstance(det_count, bool) or det_count < 0:
+                            det_count = 0
+                        report["photo_detection"] = {
+                            "method": ROAD_DAMAGE_MODEL_METHOD,
+                            "model_version": str(photo_detection.get("model_version", ""))[:60],
+                            "mode": str(photo_detection.get("mode", ""))[:24],
+                            "label": str(photo_detection.get("label", "Road damage detection"))[:120],
+                            "primary_class": str(photo_detection.get("primary_class", ""))[:40] or None,
+                            "primary_label": str(photo_detection.get("primary_label", ""))[:60] or None,
+                            "detection_count": min(det_count, 500),
+                            "class_counts": safe_counts,
+                            "confidence_score": round(float(conf_score), 1),
+                            "signal_score": safe_signal,
+                            "analyzed_at": str(photo_detection.get("analyzed_at", ""))[:40],
+                        }
+                elif (
                     isinstance(signal_score, (int, float))
                     and not isinstance(signal_score, bool)
                     and 0 <= signal_score <= 100
@@ -1543,7 +1670,13 @@ def run_server():
     print("=" * 60)
     print(f"Serving web portal on: http://127.0.0.1:{PORT}")
     print(f"Serving web portal on: http://localhost:{PORT}")
-    print("REST Endpoints: /api/health, /api/model-status, /api/segments, /api/pothole-predictions, /api/landslide-risks, /api/reports, /api/predict")
+    print("REST Endpoints: /api/health, /api/model-status, /api/analyze-road-photo, /api/segments, /api/pothole-predictions, /api/landslide-risks, /api/reports, /api/predict")
+    detector = get_road_damage_detector()
+    if detector.checkpoint_path is not None:
+        print(f"Road-damage ML model found: {detector.checkpoint_path.name} (warming up in background...)")
+        detector.warmup_async()
+    else:
+        print("Road-damage ML model checkpoint not found; photo analysis will return 503 until weights are present.")
     print("Cache system disabled: __pycache__ cleaned, no-store headers active.")
     print("Press Ctrl+C to stop the server.")
     print("=" * 60)
@@ -1551,9 +1684,10 @@ def run_server():
     if "--open" in sys.argv:
         threading.Timer(0.6, lambda: webbrowser.open(f"http://127.0.0.1:{PORT}")).start()
 
-    # Allow immediate address reuse
-    socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.TCPServer(("", PORT), CivicPulseAPIHandler) as httpd:
+    # Allow immediate address reuse and handle concurrent requests during CPU inference
+    socketserver.ThreadingTCPServer.allow_reuse_address = True
+    socketserver.ThreadingTCPServer.daemon_threads = True
+    with socketserver.ThreadingTCPServer(("", PORT), CivicPulseAPIHandler) as httpd:
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:
