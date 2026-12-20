@@ -4,6 +4,10 @@
 
 Prerequisites: Python 3.9 or later and a modern web browser.
 
+```powershell
+cd Civicpulse
+```
+
 Install the Python dependencies:
 
 ```powershell
