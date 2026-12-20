@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CivicPulse J&K | Road Infrastructure & Landslide Early Warning Portal</title>
+  <!-- Styling framework -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            gov: {
+              navy: '#0f172a',
+              blue: '#1e3a8a',
+              slate: '#334155',
+              saffron: '#d97706',
+              green: '#059669',
+              red: '#dc2626'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Interactive road map (Leaflet). -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <!-- Charts and data visualizations. -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Interface icons. -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- CivicPulse-specific styles. -->
+  <link rel="stylesheet" href="css/custom.css">
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 flex flex-col">
+
+  <!-- Government tricolor indicator. -->
+  <div class="gov-tricolor-strip"></div>
+
+  <!-- Prototype notice and language selector. -->
+  <div class="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-1.5 text-xs font-medium flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2 flex-wrap">
+      <span class="font-bold text-amber-950">DEMO PROTOTYPE</span>
+      
+      <details class="inline-block">
+        <summary class="cursor-pointer text-amber-800 underline hover:text-amber-950 font-semibold">Details</summary>
+        <span class="block sm:inline sm:ml-1 text-[11px] text-amber-800">All predictive scores and soil moisture telemetry use transparent heuristic rules and simulated datasets. Check J&amp;K Traffic Police (Ramban TCU: 9419993745) for live travel clearance.</span>
+      </details>
+    </div>
+    <div class="flex items-center gap-2">
+      <label for="language-select" class="text-[11px] text-amber-900 font-semibold">Language:</label>
+      <select id="language-select" aria-label="Select website language" class="bg-white border border-amber-300 text-amber-950 text-xs rounded-md px-2 py-1 font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-sm cursor-pointer">
+        <option value="en">English</option>
+        <option value="hi">हिन्दी</option>
+        <option value="te">తెలుగు</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- High-priority alert ticker. -->
+  <div id="emergency-alert-banner" class="bg-rose-900 text-white px-4 py-1.5 text-xs flex items-center justify-between gap-3 border-b border-rose-950 transition-all">
+    <div class="flex items-center gap-2 overflow-hidden">
+      <span class="warning-pulse-beacon flex h-2 w-2 rounded-full bg-rose-400 shrink-0"></span>
+      <span class="font-bold uppercase tracking-wider text-rose-200 text-[10px] px-1.5 py-0.5 bg-rose-950 rounded border border-rose-700 shrink-0">ALERT</span>
+      <span id="ticker-alert-text" class="truncate font-medium text-rose-100">Loading active road corridor hazards...</span>
+    </div>
+    <button type="button" onclick="switchTab('warning-centre')" class="text-[11px] bg-white/10 hover:bg-white/20 text-white px-2.5 py-1 rounded font-medium whitespace-nowrap transition flex items-center gap-1 border border-white/20 shrink-0">
+      <span>View Alerts</span>
+      <i data-lucide="arrow-right" class="w-3 h-3"></i>
+    </button>
+  </div>
+
+  <!-- Portal header and primary navigation. -->
+  <header class="bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white border-b border-slate-800 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <!-- Branding & Emblems -->
+      <div class="flex items-center gap-3.5">
+        <img src="images/civicpulse-logo-mark.png" alt="CivicPulse logo" class="w-11 h-11 object-contain rounded-xl bg-white border border-white/50 shadow-sm shrink-0">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+      <span class="font-bold text-amber-950">DEMO PROTOTYPE</span>
+            <span class="text-[10px] font-semibold text-slate-300 tracking-wider uppercase">Government of Jammu &amp; Kashmir</span>
+            <span class="text-[10px] bg-blue-500/20 text-blue-200 px-2 py-0.5 rounded-full border border-blue-400/30 font-medium">PWD (R&amp;B) &bull; JKDMA</span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-2 flex-wrap">
+            CivicPulse J&amp;K
+            <span class="text-[11px] font-semibold bg-amber-400/15 text-amber-300 border border-amber-400/40 px-2.5 py-0.5 rounded-full">Smart Road Risk &amp; Early Warning</span>
+          </h1>
+        </div>
+      </div>
+
+      <!-- Quick Action Buttons -->
+      <div class="flex items-center gap-2 self-end sm:self-center">
+        <button type="button" onclick="openReportModal()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 shadow-md shadow-emerald-950/30 transition">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>Report Road Damage</span>
+        </button>
+        <button type="button" onclick="goToTicketTracker()" class="bg-white/10 hover:bg-white/15 text-white text-xs font-semibold px-3.5 py-2 rounded-lg border border-white/20 flex items-center gap-1.5 transition backdrop-blur-sm">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-sky-300"></i>
+          <span>Track My Ticket</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="bg-slate-950/60 border-t border-white/10 backdrop-blur-sm" aria-label="Main Portal Sections">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex space-x-1 overflow-x-auto scrollbar-none py-2">
+          <a href="map.html" id="nav-unified-map" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
+            <i data-lucide="map" class="w-4 h-4"></i>
+            <span>Road Risk Map</span>
+          </a>
+          <a href="potholes.html" id="nav-pothole-prediction" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
+            <i data-lucide="activity" class="w-4 h-4 text-amber-400"></i>
+            <span>Pothole Prediction</span>
+          </a>
+          <a href="landslide.html" id="nav-landslide-risk" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
+            <i data-lucide="mountain" class="w-4 h-4 text-rose-400"></i>
+            <span>Landslide &amp; Mountain Roads</span>
+          </a>
+          <a href="warnings.html" id="nav-warning-centre" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
+            <i data-lucide="bell" class="w-4 h-4 text-yellow-400"></i>
+            <span>Early Warning Centre</span>
+            <span id="nav-alert-badge" class="bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums">4</span>
+          </a>
+          <a href="citizen.html" id="nav-citizen-portal" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
+            <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i>
+            <span>Citizen Portal</span>
+          </a>
+          <a href="login.html" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
+            <i data-lucide="lock-keyhole" class="w-4 h-4"></i><span>Sign in</span>
+          </a>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+
+  <!-- Page content -->
+  <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-5">
+        <section id="tab-content-model-arch" class="tab-pane">
+      <!-- Section Header -->
+      <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+      <span class="font-bold text-amber-950">DEMO PROTOTYPE</span>
+            <h2 class="text-xl font-bold text-slate-900">Architecture, HackWithAditya 2026 &amp; AI Disclosure</h2>
+            <span class="badge-demo-pill">Smart Infrastructure &amp; AI Track</span>
+          </div>
+        </div>
+        <button type="button" onclick="testLiveBackendApi()" class="bg-blue-700 hover:bg-blue-600 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition self-start sm:self-center">
+          <i data-lucide="activity" class="w-4 h-4"></i>
+          <span>Verify Live Backend API</span>
+        </button>
+      </div>
+
+      <!-- Live API Verification Result -->
+      <div id="api-live-status-box" class="hidden mb-6 p-4 rounded-xl border text-xs" aria-live="polite"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <!-- Architecture Explanation -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2 pb-2 border-b border-slate-200">
+            <i data-lucide="layers" class="w-4 h-4 text-blue-600"></i>
+            <span>Live REST API &amp; Swappable Model Pipeline</span>
+          </h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            The Python backend (<code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">server.py</code>) serves active REST endpoints:
+            <code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">/api/pothole-predictions</code>,
+            <code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">/api/landslide-risks</code>,
+            <code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">/api/reports</code>, and
+            <code class="bg-slate-100 px-1 py-0.5 rounded text-blue-700">/api/predict</code>.
+          </p>
+          <div class="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono space-y-1 overflow-x-auto">
+            <div class="text-slate-400"># Python ML Bridge Contract (ml_model_bridge.py)</div>
+            <div>bridge = RoadRiskMLBridge(mode="rule_based_fallback")</div>
+            <div>result = bridge.predict(segment, task="pothole")</div>
+            <div class="text-emerald-400"># Level 2 48h Upgrade: load trained .pkl / .onnx weights</div>
+            <div>bridge.is_validated_ml = True  # Zero UI rewrite!</div>
+          </div>
+          <div class="text-xs text-slate-600 space-y-1">
+            <strong class="font-semibold text-slate-800">Level 2 (48-Hour On-Campus) ML Roadmap:</strong>
+            <ul class="list-disc pl-5 space-y-0.5 text-slate-500">
+              <li><strong>Pothole Prediction:</strong> XGBoost Regressor trained on pavement age, vehicle ESAL, and moisture cycle.</li>
+              <li><strong>Landslide Susceptibility:</strong> Random Forest Classifier trained on DEM slope, lithology, and IMD rainfall telemetry.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Compliance, AI Disclosure & Truth Checklist -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2 pb-2 border-b border-slate-200">
+            <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600"></i>
+            <span>HackWithAditya 2026 Compliance &amp; AI Disclosure</span>
+          </h3>
+          <div class="space-y-2 text-xs">
+            <div class="p-2.5 bg-blue-50 border border-blue-200 rounded-lg flex items-start gap-2">
+              <i data-lucide="bot" class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
+              <div>
+                <strong class="text-blue-950">Mandatory AI Tool Disclosure:</strong>
+                <p class="text-blue-900">AI coding assistants were used to help build UI accessibility and scaffolding. All domain risk weights, geospatial models, and automated tests are human-reviewed and documented in <code class="font-mono">HACKWITHADITYA.md</code>.</p>
+              </div>
+            </div>
+
+            <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-start gap-2">
+              <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+              <div>
+                <strong class="text-emerald-950">Track &amp; Prototype Credibility:</strong>
+                <p class="text-emerald-800">Built for <strong>Smart Infrastructure and Water</strong> &amp; <strong>AI for Bharat</strong> with working REST APIs, zero-pip Python runtime, and automated unit + HTTP tests.</p>
+              </div>
+            </div>
+
+            <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-start gap-2">
+              <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+              <div>
+                <strong class="text-emerald-950">Clear Demo Labeling &amp; No Fake Alerts:</strong>
+                <p class="text-emerald-800">All risk scores and telemetry are tagged as DEMO / SIMULATED and never broadcast unauthorized public evacuation warnings.</p>
+              </div>
+            </div>
+
+            <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-start gap-2">
+              <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+              <div>
+                <strong class="text-emerald-950">Unified Incident Store:</strong>
+                <p class="text-emerald-800">Citizen reports immediately update the map, risk ranking, and ticket tracker without disk cache files.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <!-- ========================================== -->
+  <!-- MODAL 1: REPORT ROAD DAMAGE (CITIZEN)      -->
+  <!-- ========================================== -->
+  <dialog id="modal-report-damage" closedby="any" aria-labelledby="report-modal-title" class="civic-dialog w-full max-w-lg p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 w-full p-6 shadow-2xl relative max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200 mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 bg-emerald-100 text-emerald-700 rounded-lg">
+            <i data-lucide="plus-circle" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 id="report-modal-title" class="font-bold text-slate-900 text-base">Report Road Damage or Hazard</h1>
+            <p class="text-xs text-slate-500">Takes under 15 seconds &mdash; updates map &amp; ticket tracker immediately</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeReportModal()" aria-label="Close report dialog" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- 1-Click Issue Presets -->
+      <div class="mb-4">
+        <span class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Quick Fill (Tap an issue type):</span>
+        <div class="flex flex-wrap gap-1.5 text-xs">
+          <button type="button" onclick="applyReportPreset('pothole')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-medium transition">Deep Pothole</button>
+          <button type="button" onclick="applyReportPreset('landslide')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 font-medium transition">Landslide / Rocks</button>
+          <button type="button" onclick="applyReportPreset('subsidence')" class="px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 font-medium transition">Road Sinking</button>
+          <button type="button" onclick="applyReportPreset('drain')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 font-medium transition">Blocked Drain</button>
+        </div>
+      </div>
+
+      <form id="form-report-damage" aria-labelledby="report-modal-title" onsubmit="handleReportSubmit(event)" class="space-y-3.5 text-xs">
+        <section class="rounded-xl border border-blue-200 bg-blue-50/70 p-3 space-y-2" aria-labelledby="report-photo-title">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 id="report-photo-title" class="font-bold text-slate-800">AI Road-Damage Detection <span class="ml-1 inline-block rounded-full bg-blue-700 px-2 py-0.5 text-[10px] font-bold text-white">RF-DETR-Nano · RDD2022</span></h2>
+              <p class="mt-1 text-[11px] leading-relaxed text-slate-600">Analyzes road photos on your local CivicPulse server using a trained RDD2022 object detector (pothole, alligator, transverse &amp; longitudinal cracks) with 2-view test-time augmentation. Verify highlighted boxes before submitting — no vision model is 100% accurate.</p>
+            </div>
+            <i data-lucide="scan-line" class="w-5 h-5 text-blue-700 shrink-0" aria-hidden="true"></i>
+          </div>
+          <label for="report-photo" class="block font-semibold text-slate-700">Road photo <span class="text-slate-400 font-normal">(optional, up to 8 MB)</span></label>
+          <input id="report-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:font-semibold file:text-blue-700 hover:file:bg-blue-100">
+          <p id="report-photo-location-status" class="text-[11px] text-slate-600" aria-live="polite">Photo location: not captured. Add a photo to request GPS, or use the GPS button below.</p>
+          <div class="flex items-center gap-2">
+            <button type="button" id="open-report-camera" class="rounded-lg border border-blue-200 bg-white px-3 py-2 text-[11px] font-semibold text-blue-800 hover:bg-blue-100">Take live photo</button>
+            <span class="text-[10px] text-slate-500">Camera access requires permission and HTTPS or localhost.</span>
+          </div>
+          <div id="report-camera-wrap" class="hidden space-y-2 rounded-lg border border-blue-100 bg-slate-950 p-2">
+            <video id="report-camera-video" class="report-camera-video" autoplay playsinline muted aria-label="Live camera preview"></video>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="capture-report-camera" class="rounded-md bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700">Capture photo</button>
+              <button type="button" id="close-report-camera" class="rounded-md bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-white/20">Close camera</button>
+            </div>
+          </div>
+          <div id="report-photo-preview-wrap" class="hidden items-start gap-3 rounded-lg border border-blue-100 bg-white p-2">
+            <img id="report-photo-preview" alt="Selected road photo preview" class="h-20 w-24 rounded-md border border-slate-200 object-cover">
+            <div class="min-w-0 flex-1">
+              <p id="report-photo-name" class="truncate text-[11px] font-medium text-slate-700"></p>
+              <button type="button" id="analyze-report-photo" class="mt-1 rounded-md bg-blue-700 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-blue-800">Analyze photo</button>
+              <button type="button" id="clear-report-photo" class="ml-1 mt-1 rounded-md px-2 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100">Remove</button>
+            </div>
+          </div>
+          <p id="report-photo-status" class="hidden text-[11px] leading-relaxed text-slate-700" aria-live="polite"></p>
+          <div id="report-photo-details" class="hidden rounded-lg border border-slate-200 bg-white p-3" aria-live="polite"></div>
+        </section>
+
+        <div>
+          <label for="report-title" class="block font-semibold text-slate-700 mb-1">What is the issue? <span class="text-rose-600" aria-hidden="true">*</span></label>
+          <input type="text" id="report-title" name="title" required autofocus placeholder="e.g. Deep pothole crater near market crossing" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="report-district" class="block font-semibold text-slate-700 mb-1">District <span class="text-rose-600" aria-hidden="true">*</span></label>
+            <select id="report-district" name="district" onchange="updateReportRoadOptions()" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
+              <option value="Ramban">Ramban</option>
+              <option value="Srinagar">Srinagar</option>
+              <option value="Jammu">Jammu</option>
+              <option value="Poonch">Poonch</option>
+              <option value="Doda">Doda</option>
+              <option value="Baramulla">Baramulla</option>
+              <option value="Ganderbal">Ganderbal</option>
+              <option value="Udhampur">Udhampur</option>
+              <option value="Anantnag">Anantnag</option>
+            </select>
+          </div>
+          <div>
+            <label for="report-type" class="block font-semibold text-slate-700 mb-1">Hazard Type <span class="text-rose-600" aria-hidden="true">*</span></label>
+            <select id="report-type" name="type" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
+              <option value="Pothole / Road Damage">Pothole / Surface Breakout</option>
+              <option value="Landslide / Rockfall">Landslide / Shooting Stones</option>
+              <option value="Road Subsidence">Road Sinking / Subsidence</option>
+              <option value="Blockage &amp; Washout">Drain Clog &amp; Shoulder Washout</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="report-road-segment" class="font-semibold text-slate-700">Road Corridor / Highway <span class="text-rose-600" aria-hidden="true">*</span></label>
+            <button type="button" onclick="useMyLocationForReport()" class="text-[11px] text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1">
+              <i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i>
+              <span>Use My GPS Location</span>
+            </button>
+          </div>
+          <select id="report-road-segment" name="road_segment" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
+            <!-- Dynamically populated based on District -->
+          </select>
+          <p id="report-gps-status" class="text-[11px] text-slate-500 mt-1 hidden" aria-live="polite"></p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="report-chainage" class="block font-semibold text-slate-700 mb-1">Landmark / KM <span class="text-slate-400 font-normal">(Optional)</span></label>
+            <input type="text" id="report-chainage" name="chainage" placeholder="e.g. Near KM 149 or Hospital" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label for="report-severity" class="block font-semibold text-slate-700 mb-1">Severity <span class="text-rose-600" aria-hidden="true">*</span></label>
+            <select id="report-severity" name="severity" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
+              <option value="High">High (Dangerous / Blocking)</option>
+              <option value="Moderate" selected>Moderate (Slows traffic)</option>
+              <option value="Low">Low (Minor surface wear)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="report-desc" class="block font-semibold text-slate-700 mb-1">Short Description <span class="text-rose-600" aria-hidden="true">*</span></label>
+          <textarea id="report-desc" name="description" rows="2" required placeholder="Briefly describe size, waterlogging, or traffic risk..." class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+
+        <div>
+          <label for="report-citizen" class="block font-semibold text-slate-700 mb-1">Your Name <span class="text-slate-400 font-normal">(Optional)</span></label>
+          <input type="text" id="report-citizen" name="citizen_name" autocomplete="name" placeholder="e.g. Tariq Ahmad (or leave blank for Anonymous)" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div class="flex items-center gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-700">
+          <input type="checkbox" id="report-repeat" name="is_repeat" class="rounded text-blue-600 w-4 h-4">
+          <label for="report-repeat" class="cursor-pointer select-none">
+            This road was repaired before and broke open again (Repeat Damage).
+          </label>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
+          <button type="button" onclick="closeReportModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            <span>Submit Report</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ========================================== -->
+  <!-- MODAL 2: FULL GEOTECHNICAL & REPAIR AUDIT  -->
+  <!-- ========================================== -->
+  <dialog id="modal-full-inspection" closedby="any" aria-labelledby="modal-audit-title" class="civic-dialog w-full max-w-3xl p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 w-full p-6 shadow-2xl relative max-h-[90dvh] flex flex-col">
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+      <span class="font-bold text-amber-950">DEMO PROTOTYPE</span>
+            <h1 id="modal-audit-title" class="font-bold text-slate-900 text-lg">NH-44: Panthyal to Khooni Nallah</h1>
+            <span id="modal-audit-badge" class="badge-risk-high text-xs px-2 py-0.5 rounded font-bold">HIGH RISK</span>
+          </div>
+          <p id="modal-audit-sub" class="text-xs text-slate-500 mt-0.5">District: Ramban &bull; Chainage: KM 148.5 - KM 154.2</p>
+        </div>
+        <button type="button" onclick="closeFullInspectionModal()" aria-label="Close audit dialog" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+          <i data-lucide="x" class="w-6 h-6"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body (Scrollable) -->
+      <div class="flex-1 overflow-y-auto py-4 space-y-5 text-xs">
+        <!-- Dual Factor Breakdowns -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Pothole Factors -->
+          <div class="p-4 bg-amber-50/60 border border-amber-200 rounded-xl space-y-3">
+            <div class="flex items-center justify-between font-bold text-amber-950 border-b border-amber-200 pb-2">
+              <span class="flex items-center gap-1.5">
+                <i data-lucide="activity" class="w-4 h-4 text-amber-600"></i>
+                <span>Pothole Degradation Factors</span>
+              </span>
+              <span id="modal-pothole-score" class="font-black text-amber-900 text-sm">82.4 / 100</span>
+            </div>
+            <div id="modal-pothole-factors" class="space-y-2.5">
+              <!-- Rendered via JS -->
+            </div>
+          </div>
+
+          <!-- Landslide Factors -->
+          <div class="p-4 bg-rose-50/60 border border-rose-200 rounded-xl space-y-3">
+            <div class="flex items-center justify-between font-bold text-rose-950 border-b border-rose-200 pb-2">
+              <span class="flex items-center gap-1.5">
+                <i data-lucide="mountain" class="w-4 h-4 text-rose-600"></i>
+                <span>Landslide Susceptibility Factors</span>
+              </span>
+              <span id="modal-landslide-score" class="font-black text-rose-900 text-sm">88.5 / 100</span>
+            </div>
+            <div id="modal-landslide-factors" class="space-y-2.5">
+              <!-- Rendered via JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 7-Day Rainfall Telemetry Chart in Modal -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold text-slate-800 text-xs flex items-center gap-1.5">
+              <i data-lucide="cloud-rain" class="w-4 h-4 text-blue-500"></i>
+              <span>7-Day Daily Rainfall Accumulation (Simulated IMD/AWS Telemetry)</span>
+            </span>
+            <span id="modal-7d-sum" class="font-bold text-blue-700 font-mono text-xs">98.2 mm Total</span>
+          </div>
+          <div class="h-44">
+            <canvas id="modal-rainfall-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Previous Road Repair History Table -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <h4 class="font-bold text-slate-800 text-xs mb-2 flex items-center gap-1.5">
+            <i data-lucide="wrench" class="w-4 h-4 text-slate-600"></i>
+            <span>Previous Repair &amp; Maintenance Contracts</span>
+          </h4>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-[11px] border-collapse">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+                <tr>
+                  <th class="py-2 px-3">Date</th>
+                  <th class="py-2 px-3">Contractor / Agency</th>
+                  <th class="py-2 px-3">Repair Specification</th>
+                  <th class="py-2 px-3">Cost (INR)</th>
+                  <th class="py-2 px-3">Post-Repair Audit</th>
+                </tr>
+              </thead>
+              <tbody id="modal-repairs-body" class="divide-y divide-slate-100">
+                <!-- Rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Corridor Incident & Blockage Timeline -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <h4 class="font-bold text-slate-800 text-xs mb-3 flex items-center gap-1.5">
+            <i data-lucide="history" class="w-4 h-4 text-slate-600"></i>
+            <span>Historical Incident &amp; Damage Timeline</span>
+          </h4>
+          <div id="modal-timeline-container" class="space-y-3 pl-2 timeline-stem">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <span class="text-[11px] text-slate-400">Model: Transparent Rule-based Demo Assessment &bull; Not official forecast</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeFullInspectionModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold text-xs">Close</button>
+          <button type="button" onclick="dispatchInspectionFromModal()" class="px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            <span>Request Geotechnical Field Inspection</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Government Footer -->
+  <footer class="bg-gov-navy text-slate-400 border-t border-slate-800 py-6 text-xs mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div>
+        <p class="font-semibold text-white">CivicPulse J&amp;K &bull; Government of Jammu &amp; Kashmir</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">Developed for Hackathon Demonstration &bull; Public Works Department (R&amp;B) &bull; J&amp;K Disaster Management Authority</p>
+      </div>
+      <div class="text-right text-[11px] space-y-1">
+        <p class="text-amber-400 font-semibold">DEMO DATA &amp; HEURISTIC ASSESSMENT DISCLAIMER</p>
+        <p class="text-slate-400">All predictions are rule-based prototype evaluations. Traffic Police Control: 9419993745 (Ramban).</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- App Scripts -->
+  <!-- Load shared data, then the risk engine, and finally the page controller. -->
+  <script src="js/data.js"></script>
+  <script src="js/riskEngine.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
+

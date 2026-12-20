@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <title>Admin Console | CivicPulse J&amp;K</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/custom.css">
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+  <header class="bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white shadow-lg">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+      <div>
+        <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-300">Government of Jammu &amp; Kashmir</p>
+        <h1 class="text-xl font-extrabold">CivicPulse J&amp;K · Admin Console</h1>
+      </div>
+      <div class="flex items-center gap-3 text-sm">
+        <span id="admin-identity" class="text-blue-100"></span>
+        <a href="map.html" class="rounded-lg border border-white/30 px-3 py-2 hover:bg-white/10">Road dashboard</a>
+        <button id="admin-logout" class="rounded-lg bg-white/10 px-3 py-2 font-semibold hover:bg-white/20">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6 lg:px-8">
+    <div id="admin-message" class="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900" role="status" hidden></div>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="create-user-heading">
+      <div class="mb-4">
+        <h2 id="create-user-heading" class="text-lg font-bold text-slate-900">Create an account</h2>
+        <p class="mt-1 text-sm text-slate-600">Create citizen, employee/engineer, or administrator accounts. Share initial passwords securely.</p>
+      </div>
+      <form id="create-user-form" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <input name="display_name" required maxlength="100" placeholder="Full name" autocomplete="name" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        <input name="email" required type="email" maxlength="254" placeholder="Email address" autocomplete="email" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        <input name="password" required type="password" minlength="12" maxlength="72" placeholder="Initial password (12+ chars)" autocomplete="new-password" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        <select name="role" required class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+          <option value="citizen">Citizen</option>
+          <option value="employee">Employee / Engineer</option>
+          <option value="admin">Admin</option>
+        </select>
+        <button class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800">Create account</button>
+      </form>
+    </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="users-heading">
+      <div class="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <h2 id="users-heading" class="text-lg font-bold text-slate-900">User management</h2>
+          <p class="mt-1 text-sm text-slate-600">Only admins can view this directory or change account roles and status.</p>
+        </div>
+        <button id="refresh-users" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50">Refresh</button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[700px] text-left text-sm">
+          <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
+            <tr><th class="py-2 pr-3">Name / Email</th><th class="py-2 pr-3">Role</th><th class="py-2 pr-3">Status</th><th class="py-2">Actions</th></tr>
+          </thead>
+          <tbody id="users-table" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="reports-heading">
+      <div class="mb-4">
+        <h2 id="reports-heading" class="text-lg font-bold text-slate-900">All incident reports</h2>
+        <p class="mt-1 text-sm text-slate-600">Includes reporter details, photos, and exact incident coordinates.</p>
+      </div>
+      <div id="admin-reports" class="divide-y divide-slate-100"></div>
+    </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="audit-heading">
+      <div class="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <h2 id="audit-heading" class="text-lg font-bold text-slate-900">Audit log</h2>
+          <p class="mt-1 text-sm text-slate-600">Records account, report, and alert actions without storing report content or GPS data.</p>
+        </div>
+        <button id="refresh-audit" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50">Refresh</button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[650px] text-left text-xs">
+          <thead class="border-b border-slate-200 uppercase text-slate-500">
+            <tr><th class="py-2 pr-3">Timestamp</th><th class="py-2 pr-3">User ID</th><th class="py-2 pr-3">Role</th><th class="py-2 pr-3">Action</th><th class="py-2">Reference</th></tr>
+          </thead>
+          <tbody id="audit-table" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script src="js/admin.js"></script>
+</body>
+</html>
