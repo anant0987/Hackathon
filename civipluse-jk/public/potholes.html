@@ -161,13 +161,13 @@
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <h3 id="automatic-road-monitor-title" class="font-bold text-slate-900">Automatic Road Damage Monitor</h3>
-                <span class="badge-demo-pill">Unverified demo heuristic</span>
+                <span class="rounded-full bg-blue-700 px-2.5 py-0.5 text-[10px] font-bold text-white">RF-DETR-Nano · RDD2022</span>
               </div>
-              <p class="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">Connect a browser camera, enable GPS, and the demo will scan frames locally. Possible damage triggers an automatic photo-and-location report to the district R&amp;B queue. Camera frames and precise GPS are uploaded only when the visual heuristic triggers; they are not sent to an AI service.</p>
+              <p class="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">Connect a browser camera and enable GPS. Frames are analyzed on your local CivicPulse server using the trained RDD2022 RF-DETR-Nano road-damage model (no external cloud AI). Confirmed detections trigger an automatic photo-and-location report to the district R&amp;B queue.</p>
             </div>
             <span id="road-monitor-state" class="shrink-0 rounded-full bg-slate-200 px-3 py-1 text-[11px] font-bold text-slate-700" role="status" aria-live="polite">Not connected</span>
           </div>
-          <p class="mt-2 text-[11px] font-semibold text-amber-900">Prototype only: this is not a trained pothole detector and may create false reports. Set it up before travel; never interact with the screen while driving. Keep this page open.</p>
+          <p class="mt-2 text-[11px] font-semibold text-amber-900">No vision model guarantees 100% accuracy in all lighting, rain, or camera conditions — triggered reports require engineer review. Set it up before travel; never interact with the screen while driving.</p>
         </div>
         <div class="grid gap-4 p-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,0.7fr)]">
           <div class="space-y-3">
@@ -396,8 +396,8 @@
         <section class="rounded-xl border border-blue-200 bg-blue-50/70 p-3 space-y-2" aria-labelledby="report-photo-title">
           <div class="flex items-start justify-between gap-3">
             <div>
-              <h2 id="report-photo-title" class="font-bold text-slate-800">Automated photo triage <span class="badge-demo-pill ml-1">Simulated demo</span></h2>
-              <p class="mt-1 text-[11px] leading-relaxed text-slate-600">Choose a road photo for a local visual-signal demo. It is not a trained detector; confirm details yourself. The photo stays on this device. We will request your location to attach GPS coordinates to this report; your browser may ask permission.</p>
+              <h2 id="report-photo-title" class="font-bold text-slate-800">AI Road-Damage Detection <span class="ml-1 inline-block rounded-full bg-blue-700 px-2 py-0.5 text-[10px] font-bold text-white">RF-DETR-Nano · RDD2022</span></h2>
+              <p class="mt-1 text-[11px] leading-relaxed text-slate-600">Analyzes road photos on your local CivicPulse server using a trained RDD2022 object detector (pothole, alligator, transverse &amp; longitudinal cracks) with 2-view test-time augmentation. Verify highlighted boxes before submitting — no vision model is 100% accurate. GPS coordinates will be requested if permitted.</p>
             </div>
             <i data-lucide="scan-line" class="w-5 h-5 text-blue-700 shrink-0" aria-hidden="true"></i>
           </div>
