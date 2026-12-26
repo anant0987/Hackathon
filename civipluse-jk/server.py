@@ -7,6 +7,7 @@ import socketserver
 import base64
 import bcrypt
 import binascii
+import gzip
 import json
 import hashlib
 import hmac
@@ -174,6 +175,14 @@ def initialize_security_store():
                     payload TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS alert_states (
+                    alert_id TEXT PRIMARY KEY,
+                    status TEXT NOT NULL CHECK (status IN ('Active', 'Under Review', 'Resolved')),
+                    acknowledged_by TEXT,
+                    resolved_at TEXT,
+                    resolution_notes TEXT,
+                    updated_at TEXT NOT NULL
+                );
                 CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
                 CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp);
                 """
@@ -196,6 +205,49 @@ def initialize_security_store():
                             datetime.now().astimezone().isoformat(),
                         ),
                     )
+
+
+def persist_alert_state(alert):
+    with closing(security_connection()) as connection:
+        with connection:
+            connection.execute(
+                """
+                INSERT INTO alert_states (alert_id, status, acknowledged_by, resolved_at, resolution_notes, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(alert_id) DO UPDATE SET
+                    status = excluded.status,
+                    acknowledged_by = excluded.acknowledged_by,
+                    resolved_at = excluded.resolved_at,
+                    resolution_notes = excluded.resolution_notes,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    alert["id"],
+                    alert["status"],
+                    alert.get("acknowledged_by"),
+                    alert.get("resolved_at"),
+                    alert.get("resolution_notes"),
+                    datetime.now().astimezone().isoformat(),
+                ),
+            )
+
+
+def load_persisted_alert_states():
+    with closing(security_connection()) as connection:
+        rows = connection.execute(
+            "SELECT alert_id, status, acknowledged_by, resolved_at, resolution_notes FROM alert_states"
+        ).fetchall()
+    by_id = {alert["id"]: alert for alert in IN_MEMORY_STORE["warning_alerts"]}
+    for row in rows:
+        alert = by_id.get(row["alert_id"])
+        if alert:
+            alert["status"] = row["status"]
+            if row["acknowledged_by"]:
+                alert["acknowledged_by"] = row["acknowledged_by"]
+            if row["resolved_at"]:
+                alert["resolved_at"] = row["resolved_at"]
+            if row["resolution_notes"]:
+                alert["resolution_notes"] = row["resolution_notes"]
 
 
 def persist_user_report(report):
@@ -343,11 +395,31 @@ def find_duplicate_automatic_report(location, damage_type, detected_at):
 load_persisted_automatic_reports()
 initialize_security_store()
 load_persisted_user_reports()
+load_persisted_alert_states()
 
 
 def get_weather_multiplier(query_params):
     weather = (query_params.get("weather", ["monsoon"])[0] or "monsoon").lower()
-    return 0.45 if weather == "dry" else 1.0
+    if weather == "dry":
+        return 0.45
+    if weather in ("cloudburst", "extreme"):
+        return 1.45
+    return 1.0
+
+
+def get_weather_label(weather_mult):
+    if weather_mult < 0.8:
+        return "dry"
+    if weather_mult > 1.2:
+        return "cloudburst"
+    return "monsoon"
+
+
+def get_model_mode(query_params):
+    mode = (query_params.get("model", ["rule_based"])[0] or "rule_based").lower().strip()
+    if mode in ("rule_based", "random_forest", "gradient_boosting", "ensemble"):
+        return mode
+    return "rule_based"
 
 
 def haversine_km(lat1, lon1, lat2, lon2):
@@ -438,9 +510,42 @@ def query_nominatim(endpoint, params):
     except Exception:
         return None
 
+COMPRESSIBLE_EXTENSIONS = {".html", ".js", ".css", ".json", ".svg", ".txt"}
+
+
+def _client_accepts_gzip(headers):
+    return "gzip" in (headers.get("Accept-Encoding", "") or "").lower()
+
+
 class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(PUBLIC_DIR), **kwargs)
+
+    def _send_gzipped_static_if_supported(self, path):
+        if not _client_accepts_gzip(self.headers):
+            return False
+        fs_path = Path(self.translate_path(path))
+        if not fs_path.is_file():
+            return False
+        ext = fs_path.suffix.lower()
+        if ext not in COMPRESSIBLE_EXTENSIONS:
+            return False
+        try:
+            raw = fs_path.read_bytes()
+        except OSError:
+            return False
+        if len(raw) < 1024:
+            return False
+        mime = self.guess_type(str(fs_path))
+        compressed = gzip.compress(raw, compresslevel=5)
+        self.send_response(200)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(compressed)))
+        self.end_headers()
+        self.wfile.write(compressed)
+        return True
 
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -624,12 +729,20 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         elif path == "/api/model-status":
+            ml_status = ml_bridge.get_ml_status()
+            vision_status = get_road_damage_detector().get_status()
+            total_ready = 1 + ml_status["loaded_count"] + (1 if vision_status["checkpoint_found"] else 0)
             self.send_json_response(200, {
                 "active_model": "RULE_BASED_DEMO_ASSESSMENT",
                 "swappable_ml_ready": True,
                 "supported_formats": [".pkl", ".onnx", ".joblib"],
-                "road_damage_detector": get_road_damage_detector().get_status(),
-                "notice": "Corridor risk forecasts are simulated for demo; road-photo analysis uses local RDD2022 RF-DETR-Nano when available."
+                "total_models_available": total_ready,
+                "tabular_ml_suite": ml_status,
+                "road_damage_detector": vision_status,
+                "notice": (
+                    "Full multi-model suite active: Rule-Based Heuristic + scikit-learn Random Forest & "
+                    "Gradient Boosting (physics-calibrated demo) + local RDD2022 RF-DETR-Nano vision detector."
+                ),
             })
             return
 
@@ -642,9 +755,10 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         elif path == "/api/pothole-predictions":
+            model_mode = get_model_mode(query)
             predictions = []
             for seg in IN_MEMORY_STORE["segments"]:
-                eval_res = ml_bridge.predict(seg, task="pothole", weather_multiplier=weather_mult)
+                eval_res = ml_bridge.predict(seg, task="pothole", weather_multiplier=weather_mult, model_mode=model_mode)
                 predictions.append({
                     "segment_id": seg["id"],
                     "name": seg["name"],
@@ -657,8 +771,9 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 })
             predictions.sort(key=lambda item: item["score"], reverse=True)
             self.send_json_response(200, {
-                "weather_scenario": "dry" if weather_mult < 1.0 else "monsoon",
+                "weather_scenario": get_weather_label(weather_mult),
                 "weather_multiplier": weather_mult,
+                "model_mode": model_mode,
                 "count": len(predictions),
                 "high_risk_count": sum(1 for p in predictions if p["category"] == "High"),
                 "predictions": predictions,
@@ -666,10 +781,11 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         elif path == "/api/landslide-risks":
+            model_mode = get_model_mode(query)
             corridors = [s for s in IN_MEMORY_STORE["segments"] if s.get("slope_angle", 0) >= 10]
             assessments = []
             for seg in corridors:
-                eval_res = ml_bridge.predict(seg, task="landslide", weather_multiplier=weather_mult)
+                eval_res = ml_bridge.predict(seg, task="landslide", weather_multiplier=weather_mult, model_mode=model_mode)
                 assessments.append({
                     "segment_id": seg["id"],
                     "name": seg["name"],
@@ -680,12 +796,54 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 })
             assessments.sort(key=lambda item: item["score"], reverse=True)
             self.send_json_response(200, {
-                "weather_scenario": "dry" if weather_mult < 1.0 else "monsoon",
+                "weather_scenario": get_weather_label(weather_mult),
                 "weather_multiplier": weather_mult,
+                "model_mode": model_mode,
                 "count": len(assessments),
                 "high_risk_count": sum(1 for a in assessments if a["category"] == "High"),
                 "assessments": assessments,
             })
+            return
+
+        elif path == "/api/export/corridors-csv":
+            import csv
+            import io
+            buf = io.StringIO()
+            writer = csv.writer(buf)
+            writer.writerow([
+                "Segment ID", "Corridor Name", "District", "Highway", "Chainage",
+                "Weather", "Pothole Rule Score", "Pothole RF Score", "Pothole GB Score",
+                "Pothole Ensemble Score", "Pothole Category",
+                "Landslide Rule Score", "Landslide RF Score", "Landslide GB Score",
+                "Landslide Ensemble Score", "Landslide Category",
+            ])
+            weather_name = get_weather_label(weather_mult)
+            for seg in IN_MEMORY_STORE["segments"]:
+                p = ml_bridge.predict(seg, task="pothole", weather_multiplier=weather_mult, model_mode="ensemble")
+                l = ml_bridge.predict(seg, task="landslide", weather_multiplier=weather_mult, model_mode="ensemble")
+                pc = p.get("model_comparison", {})
+                lc = l.get("model_comparison", {})
+                writer.writerow([
+                    seg["id"], seg["name"], seg["district"], seg["highway"], seg["chainage_km"],
+                    weather_name,
+                    pc.get("rule_based", {}).get("score", ""),
+                    pc.get("random_forest", {}).get("score", ""),
+                    pc.get("gradient_boosting", {}).get("score", ""),
+                    pc.get("ensemble", {}).get("score", p["score"]),
+                    p["category"],
+                    lc.get("rule_based", {}).get("score", ""),
+                    lc.get("random_forest", {}).get("score", ""),
+                    lc.get("gradient_boosting", {}).get("score", ""),
+                    lc.get("ensemble", {}).get("score", l["score"]),
+                    l["category"],
+                ])
+            csv_bytes = buf.getvalue().encode("utf-8-sig")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", f'attachment; filename="civicpulse_jk_corridors_{weather_name}.csv"')
+            self.send_header("Content-Length", str(len(csv_bytes)))
+            self.end_headers()
+            self.wfile.write(csv_bytes)
             return
 
         elif path == "/api/reports":
@@ -760,11 +918,13 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 return
 
             seg, dist_km = find_nearest_segment(lat, lon)
-            pothole = ml_bridge.predict(seg, task="pothole", weather_multiplier=weather_mult)
-            landslide = ml_bridge.predict(seg, task="landslide", weather_multiplier=weather_mult)
+            model_mode = get_model_mode(query)
+            pothole = ml_bridge.predict(seg, task="pothole", weather_multiplier=weather_mult, model_mode=model_mode)
+            landslide = ml_bridge.predict(seg, task="landslide", weather_multiplier=weather_mult, model_mode=model_mode)
             self.send_json_response(200, {
                 "query": {"lat": lat, "lon": lon},
                 "distance_km": dist_km,
+                "model_mode": model_mode,
                 "corridor": {
                     "id": seg["id"],
                     "name": seg["name"],
@@ -776,6 +936,8 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                     "pothole_category": pothole["category"],
                     "landslide_score": landslide["score"],
                     "landslide_category": landslide["category"],
+                    "pothole_models": pothole.get("model_comparison", {}),
+                    "landslide_models": landslide.get("model_comparison", {}),
                 }
             })
             return
@@ -894,7 +1056,9 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_json_response(403, {"error": "Employee or Admin access required."})
                 return
 
-        # Serve static files from public/ directory
+        # Serve static files from public/ directory (with gzip compression when accepted)
+        if self._send_gzipped_static_if_supported(path):
+            return
         super().do_GET()
 
     def do_POST(self):
@@ -1284,8 +1448,12 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             user = self.require_user(roles=("employee", "admin"), csrf=True)
             if not user:
                 return
+        elif path == "/api/simulate-risk":
+            user = self.require_user(csrf=True)
+            if not user:
+                return
 
-        if path == "/api/predict":
+        if path in ("/api/predict", "/api/simulate-risk"):
             weather_value = payload.get("weather_multiplier", 1.0)
             if (
                 isinstance(weather_value, bool)
@@ -1297,9 +1465,12 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_json_response(400, {"error": "'weather_multiplier' must be a number greater than 0 and at most 5."})
                 return
             weather_mult = float(weather_value)
-            pothole = ml_bridge.predict(payload, task="pothole", weather_multiplier=weather_mult)
-            landslide = ml_bridge.predict(payload, task="landslide", weather_multiplier=weather_mult)
+            model_mode = str(payload.get("model_mode", "ensemble" if path == "/api/simulate-risk" else "rule_based")).lower()
+            pothole = ml_bridge.predict(payload, task="pothole", weather_multiplier=weather_mult, model_mode=model_mode)
+            landslide = ml_bridge.predict(payload, task="landslide", weather_multiplier=weather_mult, model_mode=model_mode)
             self.send_json_response(200, {
+                "model_mode": pothole.get("selected_model", model_mode),
+                "weather_multiplier": weather_mult,
                 "pothole_prediction": pothole,
                 "landslide_susceptibility": landslide,
             })
@@ -1584,6 +1755,36 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             })
             return
 
+        elif path.startswith("/api/reports/") and path.endswith("/status"):
+            if user["role"] not in ("employee", "admin"):
+                self.send_json_response(403, {"error": "Only Employees or Admins can update report status."})
+                return
+            report_id = path.split("/")[3]
+            report = next((r for r in IN_MEMORY_STORE["citizen_reports"] if r["id"] == report_id), None)
+            if not report:
+                self.send_json_response(404, {"error": "Report not found."})
+                return
+            new_status = payload.get("status")
+            if new_status not in ("Active", "Under Review", "Resolved"):
+                self.send_json_response(400, {"error": "Status must be Active, Under Review, or Resolved."})
+                return
+            try:
+                notes = validate_text(payload.get("resolution_notes", ""), "Resolution notes", 1000, required=False)
+            except ValueError as error:
+                self.send_json_response(400, {"error": str(error)})
+                return
+            report["status"] = new_status
+            report["status_updated_by"] = user["display_name"]
+            report["status_updated_at"] = datetime.now().astimezone().isoformat()
+            if notes:
+                report["resolution_notes"] = notes
+            persist_user_report(report)
+            if report.get("auto_detected"):
+                persist_automatic_report(report)
+            write_audit_entry(user, "report.status_update", {"report_id": report_id, "status": new_status})
+            self.send_json_response(200, {"report": report})
+            return
+
         elif path.startswith("/api/reports/") and path.endswith("/upvote"):
             report_id = path.split("/")[3]
             report = next((r for r in IN_MEMORY_STORE["citizen_reports"] if r["id"] == report_id), None)
@@ -1613,6 +1814,7 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
                 return
             alert["status"] = "Under Review"
             alert["acknowledged_by"] = user["display_name"]
+            persist_alert_state(alert)
             write_audit_entry(user, "alert.acknowledge", {"alert_id": alert_id})
             self.send_json_response(200, {"alert": alert})
             return
@@ -1636,6 +1838,7 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
             alert["status"] = "Resolved"
             alert["resolved_at"] = datetime.now().isoformat()
             alert["resolution_notes"] = resolution_notes or "Remediation completed by district road maintenance team."
+            persist_alert_state(alert)
             write_audit_entry(user, "alert.resolve", {"alert_id": alert_id})
             self.send_json_response(200, {"alert": alert})
             return
@@ -1646,6 +1849,10 @@ class CivicPulseAPIHandler(http.server.SimpleHTTPRequestHandler):
         self.send_response(status_code)
         self.send_header('Content-Type', 'application/json')
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        if len(body) >= 1024 and _client_accepts_gzip(self.headers):
+            body = gzip.compress(body, compresslevel=5)
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
         for header_name, header_value in (headers or {}).items():
             self.send_header(header_name, header_value)
@@ -1672,9 +1879,14 @@ def run_server():
     print(f"Serving web portal on: http://localhost:{PORT}")
     print("REST Endpoints: /api/health, /api/model-status, /api/analyze-road-photo, /api/segments, /api/pothole-predictions, /api/landslide-risks, /api/reports, /api/predict")
     detector = get_road_damage_detector()
+    ml_status = ml_bridge.get_ml_status()
+    print(f"Tabular ML models loaded: {ml_status['loaded_count']}/{ml_status['expected_count']} (dataset: {ml_status['dataset_type']})")
     if detector.checkpoint_path is not None:
-        print(f"Road-damage ML model found: {detector.checkpoint_path.name} (warming up in background...)")
-        detector.warmup_async()
+        if os.environ.get("CIVICPULSE_PRELOAD_VISION", "").lower() in ("1", "true", "yes"):
+            print(f"Road-damage ML model found: {detector.checkpoint_path.name} (preloading in background...)")
+            detector.warmup_async()
+        else:
+            print(f"Road-damage ML model found: {detector.checkpoint_path.name} (lazy-loads on first photo analysis)")
     else:
         print("Road-damage ML model checkpoint not found; photo analysis will return 503 until weights are present.")
     print("Cache system disabled: __pycache__ cleaned, no-store headers active.")

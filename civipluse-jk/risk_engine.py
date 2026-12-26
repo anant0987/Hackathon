@@ -36,7 +36,13 @@ class RiskEngine:
         Calculates heuristic pothole degradation risk score (0-100)
         and returns risk category, score, and factor breakdown.
         """
-        months_elapsed = self.calculate_months_between(segment.get("last_repair_date", "2025-01-01"))
+        if segment.get("months_since_repair") is not None:
+            try:
+                months_elapsed = max(0, int(round(float(segment["months_since_repair"]))))
+            except (TypeError, ValueError):
+                months_elapsed = self.calculate_months_between(segment.get("last_repair_date", "2025-01-01"))
+        else:
+            months_elapsed = self.calculate_months_between(segment.get("last_repair_date", "2025-01-01"))
         
         # 1. Time since repair score (0 - 100)
         # Normal asphalt lifespan without heavy sealing in hilly/snow terrain is ~18-24 months

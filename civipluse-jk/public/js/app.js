@@ -9,7 +9,10 @@ let incidentMarkers = [];
 let hotspotCircles = [];
 let currentSelectedSegmentId = "SEG-JK-001";
 let activeAlertFilter = "all";
-let weatherMultiplier = 1.0; // Fixed monsoon scenario
+let weatherMultiplier = 1.0; // Active weather scenario multiplier (dry=0.45, monsoon=1.0, cloudburst=1.45)
+let activeModelMode = 'ensemble'; // 'ensemble' | 'rule_based' | 'random_forest' | 'gradient_boosting'
+let backendPotholeMap = {}; // segment_id -> backend multi-model prediction
+let backendLandslideMap = {}; // segment_id -> backend multi-model assessment
 let landslideChartInstance = null;
 let modalRainfallChartInstance = null;
 let pendingReportLocation = null;
@@ -43,6 +46,15 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+let _lucideRaf = 0;
+function scheduleLucideIcons() {
+  if (_lucideRaf || !window.lucide) return;
+  _lucideRaf = requestAnimationFrame(() => {
+    _lucideRaf = 0;
+    try { window.lucide.createIcons(); } catch { /* ignore */ }
+  });
+}
+
 function getStatusBadgeClass(status) {
   if (status === 'Active') return 'bg-rose-100 text-rose-800';
   if (status === 'Under Review') return 'bg-amber-100 text-amber-800';
@@ -68,19 +80,45 @@ async function civicApiFetch(url, options = {}) {
 }
 
 function addAccountControls() {
-  const header = document.querySelector('header > .max-w-7xl');
+  const headerEl = document.querySelector('header');
   const user = window.CIVIC_AUTH_USER;
-  if (!header || !user || document.getElementById('civic-account-controls')) return;
+  if (!headerEl || !user || document.getElementById('civic-account-controls')) return;
+
+  const strip = document.createElement('div');
+  strip.id = 'civic-account-strip';
+  strip.className = 'w-full';
+
+  const inner = document.createElement('div');
+  inner.className = 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex flex-wrap items-center justify-between gap-2';
+
+  const leftTag = document.createElement('span');
+  leftTag.className = 'text-xs font-bold tracking-wide';
+  leftTag.textContent = 'CivicPulse J&K Workspace · Role-verified session';
+
   const controls = document.createElement('div');
   controls.id = 'civic-account-controls';
-  controls.className = 'flex items-center justify-end gap-3 px-4 py-2 text-xs text-white';
-  const roleLabel = user.role === 'employee' ? 'Employee / Engineer' : user.role;
+  const roleLabel = user.role === 'employee' ? 'Employee / Engineer' : (user.role === 'admin' ? 'Admin' : 'Citizen');
   controls.innerHTML = `
     <span>${escapeHtml(user.display_name)} · ${escapeHtml(roleLabel)}</span>
-    ${user.role === 'admin' ? '<a href="admin.html" class="font-semibold text-blue-200 hover:text-white">Admin console</a>' : ''}
-    <button id="civic-logout" type="button" class="rounded-md border border-white/30 px-2.5 py-1.5 font-semibold hover:bg-white/10">Sign out</button>
+    ${user.role === 'admin' ? '<a href="admin.html">Admin Console</a>' : ''}
+    <button id="civic-logout" type="button">Sign out</button>
   `;
-  header.appendChild(controls);
+  inner.appendChild(leftTag);
+  inner.appendChild(controls);
+  strip.appendChild(inner);
+  headerEl.prepend(strip);
+
+  // Hide staff-only Warning Centre nav tab for Citizen users so they never hit a 403 link
+  if (user.role === 'citizen') {
+    const warningNav = document.getElementById('nav-warning-centre');
+    if (warningNav) warningNav.classList.add('hidden');
+    const alertBannerBtn = document.querySelector('#emergency-alert-banner button');
+    if (alertBannerBtn) {
+      alertBannerBtn.setAttribute('onclick', "window.location.href='landslide.html'");
+      const span = alertBannerBtn.querySelector('span');
+      if (span) span.textContent = 'View Hazards';
+    }
+  }
   document.getElementById('civic-logout').addEventListener('click', async () => {
     const response = await civicApiFetch('/api/auth/logout', {
       method: 'POST',
@@ -89,6 +127,117 @@ function addAccountControls() {
     });
     if (response.ok) window.location.href = 'login.html';
   });
+}
+
+function getWeatherScenarioName() {
+  if (weatherMultiplier < 0.8) return 'dry';
+  if (weatherMultiplier > 1.2) return 'cloudburst';
+  return 'monsoon';
+}
+
+function initModelScenarioBar() {
+  const mainEl = document.querySelector('main');
+  if (!mainEl) return;
+  if (!document.getElementById('unified-map') && !document.getElementById('pothole-table-body') && !document.getElementById('landslide-corridors-container')) {
+    return;
+  }
+  if (document.getElementById('civic-scenario-bar')) return;
+
+  const bar = document.createElement('div');
+  bar.id = 'civic-scenario-bar';
+  bar.className = 'mb-4 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs';
+  bar.innerHTML = `
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="font-bold text-slate-700 flex items-center gap-1.5">
+        <i data-lucide="cpu" class="w-3.5 h-3.5 text-blue-600"></i>
+        <span>AI Model:</span>
+      </span>
+      <select id="global-model-select" aria-label="Select active risk prediction model" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500">
+        <option value="ensemble" ${activeModelMode === 'ensemble' ? 'selected' : ''}>Ensemble Consensus (All Models)</option>
+        <option value="rule_based" ${activeModelMode === 'rule_based' ? 'selected' : ''}>Rule-Based Heuristic</option>
+        <option value="gradient_boosting" ${activeModelMode === 'gradient_boosting' ? 'selected' : ''}>Gradient Boosting (ML)</option>
+        <option value="random_forest" ${activeModelMode === 'random_forest' ? 'selected' : ''}>Random Forest (ML)</option>
+      </select>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="font-bold text-slate-700 flex items-center gap-1.5">
+        <i data-lucide="cloud-rain" class="w-3.5 h-3.5 text-sky-600"></i>
+        <span>Weather:</span>
+      </span>
+      <select id="global-weather-select" aria-label="Select weather scenario" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500">
+        <option value="0.45">Dry Season (0.45×)</option>
+        <option value="1.0" selected>Monsoon / Wet (1.0×)</option>
+        <option value="1.45">Extreme Cloudburst (1.45×)</option>
+      </select>
+      <a id="global-export-csv" href="/api/export/corridors-csv?weather=monsoon" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 px-2.5 py-1.5 font-semibold text-slate-700 transition">
+        <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-600"></i>
+        <span>Export CSV</span>
+      </a>
+    </div>
+  `;
+  mainEl.prepend(bar);
+
+  const modelSel = document.getElementById('global-model-select');
+  const weatherSel = document.getElementById('global-weather-select');
+  const exportLink = document.getElementById('global-export-csv');
+
+  const onControlChange = async () => {
+    activeModelMode = modelSel.value;
+    weatherMultiplier = Number(weatherSel.value) || 1.0;
+    if (exportLink) exportLink.href = `/api/export/corridors-csv?weather=${getWeatherScenarioName()}`;
+    await refreshBackendPredictions();
+    renderPotholeTable();
+    renderHotspotsList();
+    renderLandslideCorridors();
+    updateLandslideChart();
+    updateMapLayers();
+    updateHeroKpis();
+    selectSegmentForQuickPanel(currentSelectedSegmentId);
+    alertToast(`Updated with ${modelSel.options[modelSel.selectedIndex].text} · ${getWeatherScenarioName().toUpperCase()} scenario.`);
+  };
+
+  modelSel.addEventListener('change', onControlChange);
+  weatherSel.addEventListener('change', onControlChange);
+}
+
+async function refreshBackendPredictions() {
+  if (!window.location.protocol.startsWith('http')) return;
+  const scenario = getWeatherScenarioName();
+  try {
+    const [pRes, lRes] = await Promise.all([
+      civicApiFetch(`/api/pothole-predictions?weather=${scenario}&model=${activeModelMode}`),
+      civicApiFetch(`/api/landslide-risks?weather=${scenario}&model=${activeModelMode}`),
+    ]);
+    if (pRes.ok) {
+      const pData = await pRes.json();
+      backendPotholeMap = {};
+      (pData.predictions || []).forEach(item => { backendPotholeMap[item.segment_id] = item; });
+    }
+    if (lRes.ok) {
+      const lData = await lRes.json();
+      backendLandslideMap = {};
+      (lData.assessments || []).forEach(item => { backendLandslideMap[item.segment_id] = item; });
+    }
+  } catch (err) {
+    console.warn('Using local heuristic fallback for predictions:', err);
+  }
+}
+
+async function loadBackendAlerts() {
+  if (!window.location.protocol.startsWith('http')) return;
+  try {
+    const res = await civicApiFetch('/api/alerts');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (Array.isArray(data.alerts) && data.alerts.length) {
+      window.CIVIC_DATA.warning_alerts = data.alerts;
+      renderAlerts();
+      updateAlertTicker();
+      updateHeroKpis();
+    }
+  } catch (err) {
+    console.warn('Could not sync persisted alerts:', err);
+  }
 }
 
 function syncPostToApi(endpoint, payload = {}) {
@@ -153,10 +302,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   riskEngine = new CivicRiskEngine();
   
   initNavigation();
+  initModelScenarioBar();
   initRoadDamageDetection();
   initAutomaticRoadMonitor();
   initDialogLightDismissFallback();
   populateCorridorQuickJump();
+  const needsPredictions = Boolean(
+    document.getElementById('unified-map') ||
+    document.getElementById('pothole-table-body') ||
+    document.getElementById('landslide-corridors-container')
+  );
+  if (needsPredictions) {
+    await refreshBackendPredictions();
+  }
   initUnifiedMap();
   renderPotholeTable();
   renderHotspotsList();
@@ -166,14 +324,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderCitizenFeed();
   updateAlertTicker();
   updateHeroKpis();
-  selectSegmentForQuickPanel(currentSelectedSegmentId);
-  loadBackendReports();
-  window.setInterval(loadBackendReports, 10000);
-
-  // Initialize Lucide icons
-  if (window.lucide) {
-    window.lucide.createIcons();
+  if (document.getElementById('unified-quick-panel')) {
+    selectSegmentForQuickPanel(currentSelectedSegmentId);
   }
+  loadBackendReports();
+  loadBackendAlerts();
+  if (document.getElementById('citizen-reports-feed') || document.getElementById('unified-map')) {
+    window.setInterval(() => {
+      if (!document.hidden) loadBackendReports();
+    }, 12000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) loadBackendReports();
+    });
+  }
+
+  // Initialize Lucide icons once per frame
+  scheduleLucideIcons();
 });
 
 // Fallback light-dismiss for browsers without native <dialog closedby="any">
@@ -1055,20 +1221,45 @@ function renderPotholeTable() {
 
   let highCount = 0;
   let hotspotsCount = 0;
+  let totalMonths = 0;
 
   const evaluatedSegments = window.CIVIC_DATA.segments.map(seg => {
-    const pEval = riskEngine.evaluatePotholeRisk(seg, weatherMultiplier);
+    const localEval = riskEngine.evaluatePotholeRisk(seg, weatherMultiplier);
+    const remote = backendPotholeMap[seg.id];
+    const pEval = remote ? {
+      ...localEval,
+      score: remote.score,
+      category: remote.category,
+      priority: remote.priority || localEval.priority,
+      badgeColor: remote.category === 'High'
+        ? 'bg-rose-500/10 text-rose-600 border-rose-500/20'
+        : (remote.category === 'Moderate'
+          ? 'bg-amber-500/10 text-amber-600 border-amber-500/20'
+          : 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'),
+      modelComparison: remote.model_comparison || null,
+    } : localEval;
     if (pEval.category === 'High') highCount++;
     if (pEval.isRecurrenceHotspot) hotspotsCount++;
+    totalMonths += pEval.monthsElapsed || 0;
     return { seg, pEval };
   });
 
-  // Update overview metrics
+  // Update overview metrics dynamically
   const highEl = document.getElementById('metric-pothole-high');
   if (highEl) highEl.textContent = highCount;
 
   const hotEl = document.getElementById('metric-pothole-hotspots');
   if (hotEl) hotEl.textContent = hotspotsCount;
+
+  const avgMonthsEl = document.getElementById('metric-pothole-avg-months');
+  if (avgMonthsEl && evaluatedSegments.length) {
+    avgMonthsEl.textContent = (totalMonths / evaluatedSegments.length).toFixed(1);
+  }
+
+  const dispatchEl = document.getElementById('metric-pothole-dispatches');
+  if (dispatchEl) {
+    dispatchEl.textContent = `${highCount} ${highCount === 1 ? 'Crew' : 'Crews'}`;
+  }
 
   // Filter & sort by score descending
   const filtered = evaluatedSegments.filter(({ seg, pEval }) => {
@@ -1087,7 +1278,10 @@ function renderPotholeTable() {
           <div class="text-[11px] font-normal text-slate-500">${seg.highway} &bull; ${seg.chainage_km}</div>
         </td>
         <td class="py-3 px-3 font-medium text-slate-600">${seg.district}</td>
-        <td class="py-3 px-3 font-black text-slate-900 font-mono text-sm">${pEval.score}</td>
+        <td class="py-3 px-3 font-black text-slate-900 font-mono text-sm">
+          <div>${pEval.score}</div>
+          ${pEval.modelComparison ? `<div class="text-[9px] font-normal text-slate-400">RB:${pEval.modelComparison.rule_based?.score ?? '-'} · RF:${pEval.modelComparison.random_forest?.score ?? '-'} · GB:${pEval.modelComparison.gradient_boosting?.score ?? '-'}</div>` : ''}
+        </td>
         <td class="py-3 px-3">
           <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold ${pEval.badgeColor}">
             ${pEval.category.toUpperCase()}
@@ -1123,7 +1317,7 @@ function renderPotholeTable() {
     `;
   }).join('');
 
-  if (window.lucide) window.lucide.createIcons();
+  scheduleLucideIcons();
 }
 
 function renderHotspotsList() {
@@ -1165,7 +1359,20 @@ function renderLandslideCorridors() {
   const corridors = window.CIVIC_DATA.segments.filter(s => s.slope_angle >= 10);
 
   container.innerHTML = corridors.map(seg => {
-    const lEval = riskEngine.evaluateLandslideRisk(seg, weatherMultiplier);
+    const localEval = riskEngine.evaluateLandslideRisk(seg, weatherMultiplier);
+    const remote = backendLandslideMap[seg.id];
+    const lEval = remote ? {
+      ...localEval,
+      score: remote.score,
+      category: remote.category,
+      badgeColor: remote.category === 'High'
+        ? 'bg-rose-500/10 text-rose-600 border-rose-500/20'
+        : (remote.category === 'Moderate'
+          ? 'bg-amber-500/10 text-amber-600 border-amber-500/20'
+          : 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'),
+      probs: remote.class_probabilities_pct || null,
+      comparison: remote.model_comparison || null,
+    } : localEval;
 
     return `
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3.5 hover:border-slate-300 transition">
@@ -1207,8 +1414,10 @@ function renderLandslideCorridors() {
         </div>
 
         <!-- Official Warning Reference -->
-        <div class="p-2 bg-blue-50/60 border border-blue-200/60 rounded text-[10px] text-blue-900">
-          <strong>Official Reference:</strong> ${lEval.officialAlertReference}
+        <div class="p-2 bg-blue-50/60 border border-blue-200/60 rounded text-[10px] text-blue-900 space-y-1">
+          <div><strong>Score:</strong> ${lEval.score} / 100${lEval.comparison ? ` <span class="font-mono text-slate-500">(RB:${lEval.comparison.rule_based?.score ?? '-'} · RF:${lEval.comparison.random_forest?.score ?? '-'} · GB:${lEval.comparison.gradient_boosting?.score ?? '-'})</span>` : ''}</div>
+          ${lEval.probs ? `<div class="font-mono text-[10px]">RF Probs — Low ${lEval.probs.Low}% · Mod ${lEval.probs.Moderate}% · High ${lEval.probs.High}%</div>` : ''}
+          <div><strong>Official Reference:</strong> ${lEval.officialAlertReference}</div>
         </div>
 
         <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
@@ -1223,7 +1432,7 @@ function renderLandslideCorridors() {
     `;
   }).join('');
 
-  if (window.lucide) window.lucide.createIcons();
+  scheduleLucideIcons();
 }
 
 function initLandslideChart() {
@@ -1541,6 +1750,13 @@ function renderCitizenFeed() {
             <i data-lucide="thumbs-up" class="w-3.5 h-3.5 text-blue-600"></i>
             <span id="upvote-count-${safeId}" class="font-bold">${Number(report.upvotes) || 0}</span>
           </button>
+          ${window.CIVIC_AUTH_USER && (window.CIVIC_AUTH_USER.role === 'employee' || window.CIVIC_AUTH_USER.role === 'admin') ? `
+            <select aria-label="Update status for ${safeId}" onchange="updateReportStatus('${safeId}', this.value)" class="text-[11px] font-semibold bg-white border border-slate-300 rounded-lg px-2 py-1 text-slate-700 focus:ring-2 focus:ring-blue-500">
+              <option value="Active" ${report.status === 'Active' ? 'selected' : ''}>Active</option>
+              <option value="Under Review" ${report.status === 'Under Review' ? 'selected' : ''}>Under Review</option>
+              <option value="Resolved" ${report.status === 'Resolved' ? 'selected' : ''}>Resolved</option>
+            </select>
+          ` : ''}
           <button onclick="viewTicketDirect('${safeId}')" class="text-blue-600 hover:text-blue-800 font-semibold text-xs">
             Track Ticket &rarr;
           </button>
@@ -1549,7 +1765,7 @@ function renderCitizenFeed() {
     `;
   }).join('');
 
-  if (window.lucide) window.lucide.createIcons();
+  scheduleLucideIcons();
 }
 
 async function loadBackendReports() {
@@ -1567,7 +1783,7 @@ async function loadBackendReports() {
       if (existingIndex < 0) {
         window.CIVIC_DATA.citizen_reports.unshift(report);
         changed = true;
-      } else if (report.auto_detected) {
+      } else {
         const existing = window.CIVIC_DATA.citizen_reports[existingIndex];
         if (JSON.stringify(existing) !== JSON.stringify(report)) {
           window.CIVIC_DATA.citizen_reports[existingIndex] = report;
@@ -1587,6 +1803,26 @@ async function loadBackendReports() {
     updateHeroKpis();
   } catch (error) {
     console.error('Could not load synchronized citizen reports:', error);
+  }
+}
+
+async function updateReportStatus(reportId, newStatus) {
+  try {
+    const res = await civicApiFetch(`/api/reports/${encodeURIComponent(reportId)}/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: newStatus }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Status update failed (${res.status})`);
+    const idx = window.CIVIC_DATA.citizen_reports.findIndex(r => r.id === reportId);
+    if (idx >= 0) window.CIVIC_DATA.citizen_reports[idx] = data.report;
+    renderCitizenFeed();
+    updateMapLayers();
+    alertToast(`Report ${reportId} updated to "${newStatus}".`);
+  } catch (err) {
+    alertToast(err.message || 'Could not update report status.');
+    renderCitizenFeed();
   }
 }
 
@@ -2955,17 +3191,22 @@ async function testLiveBackendApi() {
   box.classList.remove('hidden');
 
   try {
-    const scenario = weatherMultiplier < 1.0 ? 'dry' : 'monsoon';
-    const [healthRes, potholeRes, landslideRes] = await Promise.all([
-      fetch('/api/health').then(r => r.json()),
-      fetch(`/api/pothole-predictions?weather=${scenario}`).then(r => r.json()),
-      fetch(`/api/landslide-risks?weather=${scenario}`).then(r => r.json())
+    const scenario = getWeatherScenarioName();
+    const [healthRes, modelRes, potholeRes, landslideRes] = await Promise.all([
+      fetch('/api/health').then(r => { if (!r.ok) throw new Error('Health API error'); return r.json(); }),
+      fetch('/api/model-status').then(r => { if (!r.ok) throw new Error('Model status API error'); return r.json(); }),
+      civicApiFetch(`/api/pothole-predictions?weather=${scenario}&model=${activeModelMode}`).then(r => { if (!r.ok) throw new Error('Pothole API error'); return r.json(); }),
+      civicApiFetch(`/api/landslide-risks?weather=${scenario}&model=${activeModelMode}`).then(r => { if (!r.ok) throw new Error('Landslide API error'); return r.json(); })
     ]);
+
+    const visionReady = modelRes.road_damage_detector?.checkpoint_found ? 'Ready' : 'Missing weights';
+    const tabularReady = `${modelRes.tabular_ml_suite?.loaded_count ?? 0}/${modelRes.tabular_ml_suite?.expected_count ?? 4} trained`;
 
     box.className = 'mb-6 p-4 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-950 text-xs space-y-1';
     box.innerHTML = `
-      <div class="font-bold">Live Backend Connected (${healthRes.status.toUpperCase()}) &mdash; ${healthRes.hackathon || 'CivicPulse J&K'}</div>
-      <div>Evaluated <strong>${potholeRes.count} corridors</strong> for pothole risk (${potholeRes.high_risk_count} High) and <strong>${landslideRes.count} mountain corridors</strong> for landslide susceptibility (${landslideRes.high_risk_count} High) under <strong>${scenario}</strong> scenario.</div>
+      <div class="font-bold">Live Backend Connected (${escapeHtml(healthRes.status.toUpperCase())}) &mdash; ${escapeHtml(healthRes.hackathon || 'CivicPulse J&K')}</div>
+      <div>Active AI Engines: <strong>${modelRes.total_models_available ?? 1} / 6</strong> (Tabular ML: <strong>${tabularReady}</strong> &bull; RF-DETR-Nano Vision: <strong>${visionReady}</strong>).</div>
+      <div>Evaluated <strong>${potholeRes.count} corridors</strong> for pothole risk (${potholeRes.high_risk_count} High) and <strong>${landslideRes.count} mountain corridors</strong> for landslide susceptibility (${landslideRes.high_risk_count} High) under <strong>${escapeHtml(scenario)}</strong> scenario using <strong>${escapeHtml(activeModelMode)}</strong>.</div>
     `;
   } catch (err) {
     box.className = 'mb-6 p-4 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs';

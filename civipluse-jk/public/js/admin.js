@@ -116,11 +116,35 @@
             <span>Reporter: ${escapeHtml(report.citizen_name)}${report.reporter_email ? ` · ${escapeHtml(report.reporter_email)}` : ''}</span>
             <span>Coordinates: ${escapeHtml(coordinates)}</span>
             <span>Assigned: ${escapeHtml(report.assigned_to || 'Unassigned')}</span>
+            <label class="flex items-center gap-2">Status:
+              <select class="report-status-select rounded border border-slate-300 bg-white px-2 py-0.5 text-xs font-semibold" data-report-id="${escapeHtml(report.id)}">
+                <option value="Active" ${report.status === 'Active' ? 'selected' : ''}>Active</option>
+                <option value="Under Review" ${report.status === 'Under Review' ? 'selected' : ''}>Under Review</option>
+                <option value="Resolved" ${report.status === 'Resolved' ? 'selected' : ''}>Resolved</option>
+              </select>
+            </label>
           </div>
           ${report.photo_url ? `<img src="${escapeHtml(report.photo_url)}" alt="Incident photo" loading="lazy" class="mt-3 max-h-56 rounded-lg border border-slate-200 object-cover">` : ''}
         </article>
       `;
     }).join('');
+    container.querySelectorAll('.report-status-select').forEach((sel) => {
+      sel.addEventListener('change', async (event) => {
+        const select = event.currentTarget;
+        try {
+          await api(`/api/reports/${encodeURIComponent(select.dataset.reportId)}/status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: select.value })
+          });
+          showMessage(`Updated report ${select.dataset.reportId} to ${select.value}.`);
+          await loadReports();
+        } catch (error) {
+          showMessage(error.message, true);
+          await loadReports();
+        }
+      });
+    });
   }
 
   async function loadAudit() {

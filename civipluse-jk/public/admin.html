@@ -6,19 +6,24 @@
   <meta name="theme-color" content="#0f172a">
   <title>Admin Console | CivicPulse J&amp;K</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;700&family=Nunito:wght@400;600;700;800&display=swap">
   <link rel="stylesheet" href="css/custom.css">
 </head>
 <body class="min-h-screen bg-slate-100 text-slate-800">
-  <header class="bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white shadow-lg">
+  <div class="gov-tricolor-strip"></div>
+  <header class="shadow-sm">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
       <div>
-        <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-300">Government of Jammu &amp; Kashmir</p>
-        <h1 class="text-xl font-extrabold">CivicPulse J&amp;K · Admin Console</h1>
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-700">Government of Jammu &amp; Kashmir</p>
+        <h1 class="text-xl font-bold">CivicPulse J&amp;K · Admin Console</h1>
       </div>
-      <div class="flex items-center gap-3 text-sm">
-        <span id="admin-identity" class="text-blue-100"></span>
-        <a href="map.html" class="rounded-lg border border-white/30 px-3 py-2 hover:bg-white/10">Road dashboard</a>
-        <button id="admin-logout" class="rounded-lg bg-white/10 px-3 py-2 font-semibold hover:bg-white/20">Sign out</button>
+      <div class="flex flex-wrap items-center gap-2.5 text-sm">
+        <span id="admin-identity" class="rounded-full border-2 border-slate-800 bg-amber-100 px-3 py-1.5 text-xs font-bold text-slate-900"></span>
+        <a href="map.html" class="rounded-xl border-2 border-slate-800 bg-white px-3.5 py-2 text-xs font-bold text-slate-900 hover:bg-sky-100" style="box-shadow: 2px 2px 0 #1e293b;">Road Dashboard</a>
+        <a href="architecture.html" class="rounded-xl border-2 border-slate-800 bg-white px-3.5 py-2 text-xs font-bold text-slate-900 hover:bg-amber-100" style="box-shadow: 2px 2px 0 #1e293b;">AI Models Lab</a>
+        <button id="admin-logout" class="rounded-xl border-2 border-slate-800 bg-rose-200 px-3.5 py-2 text-xs font-bold text-slate-900 hover:bg-rose-300" style="box-shadow: 2px 2px 0 #1e293b;">Sign out</button>
       </div>
     </div>
   </header>
@@ -89,5 +94,6 @@
     </section>
   </main>
   <script src="js/admin.js"></script>
+  <script src="js/ui-enhancements.js" defer></script>
 </body>
 </html>

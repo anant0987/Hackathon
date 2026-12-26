@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CivicPulse J&K | Road Infrastructure & Landslide Early Warning Portal</title>
+  <link rel="icon" href="images/civicpulse-logo-mark.png" type="image/png">
   <!-- Styling framework -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -32,6 +33,9 @@
   <!-- Interface icons. -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- CivicPulse-specific styles. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;700&family=Nunito:wght@400;600;700;800&display=swap">
   <link rel="stylesheet" href="css/custom.css">
 </head>
 <body class="bg-slate-50 min-h-screen text-slate-800 flex flex-col">
@@ -74,14 +78,13 @@
 
   <!-- Portal header and primary navigation. -->
   <header class="bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white border-b border-slate-800 shadow-lg">
-    <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 sm:px-6 lg:px-8 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
       <!-- Branding & Emblems -->
       <div class="flex items-center gap-3.5">
         <img src="images/civicpulse-logo-mark.png" alt="CivicPulse logo" class="w-11 h-11 object-contain rounded-xl bg-white border border-white/50 shadow-sm shrink-0">
         <div>
           <div class="flex items-center gap-2 flex-wrap">
-      <span class="font-bold text-amber-950">DEMO PROTOTYPE</span>
-            <span class="text-[10px] font-semibold text-slate-300 tracking-wider uppercase">Government of Jammu &amp; Kashmir</span>
+            <span class="text-[10px] font-semibold text-slate-700 tracking-wider uppercase">Government of Jammu &amp; Kashmir</span>
             <span class="text-[10px] bg-blue-500/20 text-blue-200 px-2 py-0.5 rounded-full border border-blue-400/30 font-medium">PWD (R&amp;B) &bull; JKDMA</span>
           </div>
           <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-2 flex-wrap">
@@ -92,7 +95,7 @@
       </div>
 
       <!-- Quick Action Buttons -->
-      <div class="flex items-center gap-2 self-end sm:self-center">
+      <div class="flex flex-wrap items-center gap-2 lg:justify-end self-start lg:self-center">
         <button type="button" onclick="openReportModal()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 shadow-md shadow-emerald-950/30 transition">
           <i data-lucide="plus-circle" class="w-4 h-4"></i>
           <span>Report Road Damage</span>
@@ -129,7 +132,11 @@
             <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i>
             <span>Citizen Portal</span>
           </a>
-          <a href="login.html" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
+                    <a href="architecture.html" id="nav-model-arch" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition text-white bg-blue-600 shadow-sm whitespace-nowrap">
+            <i data-lucide="cpu" class="w-4 h-4 text-sky-200"></i>
+            <span>AI Models &amp; Lab</span>
+          </a>
+<a href="login.html" class="nav-tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition text-slate-300 hover:text-white hover:bg-white/10 whitespace-nowrap">
             <i data-lucide="lock-keyhole" class="w-4 h-4"></i><span>Sign in</span>
           </a>
         </div>
@@ -145,7 +152,6 @@
       <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div class="flex items-center gap-2 flex-wrap">
-      <span class="font-bold text-amber-950">DEMO PROTOTYPE</span>
             <h2 class="text-xl font-bold text-slate-900">Architecture, HackWithAditya 2026 &amp; AI Disclosure</h2>
             <span class="badge-demo-pill">Smart Infrastructure &amp; AI Track</span>
           </div>
@@ -158,6 +164,124 @@
 
       <!-- Live API Verification Result -->
       <div id="api-live-status-box" class="hidden mb-6 p-4 rounded-xl border text-xs" aria-live="polite"></div>
+
+      <!-- Full Multi-Model Suite Status -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm mb-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 mb-4">
+          <div>
+            <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+              <i data-lucide="cpu" class="w-4 h-4 text-blue-600"></i>
+              <span>Active Multi-Model AI Suite</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">All 6 engines run locally inside CivicPulse — zero external cloud AI dependency.</p>
+          </div>
+          <span id="models-total-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-blue-100 text-blue-800">Checking models...</span>
+        </div>
+        <div id="models-status-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div class="p-4 text-xs text-slate-500">Loading model registry...</div>
+        </div>
+        <p class="mt-3 text-[11px] text-slate-500">
+          <strong>Honesty note:</strong> RF-DETR-Nano uses real RDD2022 pretrained weights; tabular scikit-learn models are trained on reproducible physics-anchored synthetic data (AASHTO/IRC fatigue &amp; Caine 1980 thresholds) until certified PWD/JKDMA historical failure logs are connected.
+        </p>
+      </div>
+
+      <!-- Interactive What-If Risk Simulator -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 mb-4">
+          <div>
+            <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+              <i data-lucide="sliders" class="w-4 h-4 text-emerald-600"></i>
+              <span>Interactive What-If Risk Simulator (Compare All Models Live)</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">Adjust road &amp; weather conditions to see instant consensus scores, landslide probabilities, and field actions.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-[11px]">
+            <button type="button" onclick="applySimPreset('ramban_monsoon')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 font-semibold">Ramban Monsoon</button>
+            <button type="button" onclick="applySimPreset('srinagar_urban')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold">Srinagar Bypass</button>
+            <button type="button" onclick="applySimPreset('cloudburst')" class="px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 font-semibold">Cloudburst Alert</button>
+            <button type="button" onclick="applySimPreset('fresh_highway')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold">Fresh Highway</button>
+          </div>
+        </div>
+
+        <form id="sim-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end mb-5 text-xs">
+          <div class="space-y-1">
+            <label for="sim-weather" class="font-semibold text-slate-700">Weather Scenario</label>
+            <select id="sim-weather" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2">
+              <option value="0.45">Dry Season (0.45×)</option>
+              <option value="1.0" selected>Monsoon / Wet (1.0×)</option>
+              <option value="1.45">Extreme Cloudburst (1.45×)</option>
+            </select>
+          </div>
+          <div class="space-y-1">
+            <label for="sim-drainage" class="font-semibold text-slate-700">Roadside Drainage</label>
+            <select id="sim-drainage" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2">
+              <option value="Good">Good (Clear drains)</option>
+              <option value="Moderate">Moderate (Partial silt)</option>
+              <option value="Poor" selected>Poor (Blocked / Missing)</option>
+            </select>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between"><label for="sim-months" class="font-semibold text-slate-700">Months Since Repair</label><span id="sim-months-val" class="font-mono text-blue-700 font-bold">24 mo</span></div>
+            <input id="sim-months" type="range" min="0" max="48" value="24" class="w-full accent-blue-600">
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between"><label for="sim-reports" class="font-semibold text-slate-700">Prior Pothole Reports</label><span id="sim-reports-val" class="font-mono text-blue-700 font-bold">12</span></div>
+            <input id="sim-reports" type="range" min="0" max="35" value="12" class="w-full accent-blue-600">
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between"><label for="sim-repeats" class="font-semibold text-slate-700">Repeat Damage Cycles</label><span id="sim-repeats-val" class="font-mono text-amber-700 font-bold">4x</span></div>
+            <input id="sim-repeats" type="range" min="0" max="10" value="4" class="w-full accent-amber-600">
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between"><label for="sim-rain7d" class="font-semibold text-slate-700">7-Day Rainfall</label><span id="sim-rain7d-val" class="font-mono text-sky-700 font-bold">78 mm</span></div>
+            <input id="sim-rain7d" type="range" min="0" max="160" value="78" class="w-full accent-sky-600">
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between"><label for="sim-traffic" class="font-semibold text-slate-700">Daily Traffic Load</label><span id="sim-traffic-val" class="font-mono text-slate-700 font-bold">16,500 PCU</span></div>
+            <input id="sim-traffic" type="range" min="1500" max="36000" step="500" value="16500" class="w-full accent-slate-700">
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between"><label for="sim-pci" class="font-semibold text-slate-700">Pavement PCI Score</label><span id="sim-pci-val" class="font-mono text-slate-700 font-bold">42</span></div>
+            <input id="sim-pci" type="range" min="10" max="100" value="42" class="w-full accent-slate-700">
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between"><label for="sim-slope" class="font-semibold text-slate-700">Mountain Slope Angle</label><span id="sim-slope-val" class="font-mono text-rose-700 font-bold">46°</span></div>
+            <input id="sim-slope" type="range" min="2" max="62" value="46" class="w-full accent-rose-600">
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between"><label for="sim-geo" class="font-semibold text-slate-700">Geological Fragility</label><span id="sim-geo-val" class="font-mono text-rose-700 font-bold">82/100</span></div>
+            <input id="sim-geo" type="range" min="5" max="98" value="82" class="w-full accent-rose-600">
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between"><label for="sim-rain24h" class="font-semibold text-slate-700">24h Rainfall</label><span id="sim-rain24h-val" class="font-mono text-rose-700 font-bold">32 mm</span></div>
+            <input id="sim-rain24h" type="range" min="0" max="100" value="32" class="w-full accent-rose-600">
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between"><label for="sim-moisture" class="font-semibold text-slate-700">Soil Moisture</label><span id="sim-moisture-val" class="font-mono text-rose-700 font-bold">78%</span></div>
+            <input id="sim-moisture" type="range" min="15" max="99" value="78" class="w-full accent-rose-600">
+          </div>
+          <div class="space-y-1.5 sm:col-span-2 lg:col-span-4 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-3.5">
+            <div class="flex justify-between"><label for="sim-blockages" class="font-semibold text-slate-700">Past Road Blockages (Historical Landslide Closures)</label><span id="sim-blockages-val" class="font-mono text-rose-700 font-bold">6</span></div>
+            <input id="sim-blockages" type="range" min="0" max="15" value="6" class="w-full accent-rose-600">
+          </div>
+        </form>
+
+        <div id="sim-results" aria-live="polite">
+          <div class="p-4 text-xs text-slate-500">Preparing live multi-model simulation...</div>
+        </div>
+      </div>
+
+      <!-- Feature Importance Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="font-bold text-slate-900 text-sm mb-3">Pothole ML Feature Importance (Gradient Boosting)</h3>
+          <div class="h-56"><canvas id="chart-feat-pothole"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="font-bold text-slate-900 text-sm mb-3">Landslide ML Feature Importance (Gradient Boosting)</h3>
+          <div class="h-56"><canvas id="chart-feat-landslide"></canvas></div>
+        </div>
+      </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         <!-- Architecture Explanation -->
@@ -395,7 +519,6 @@
       <div class="flex items-center justify-between pb-3 border-b border-slate-200">
         <div>
           <div class="flex items-center gap-2 flex-wrap">
-      <span class="font-bold text-amber-950">DEMO PROTOTYPE</span>
             <h1 id="modal-audit-title" class="font-bold text-slate-900 text-lg">NH-44: Panthyal to Khooni Nallah</h1>
             <span id="modal-audit-badge" class="badge-risk-high text-xs px-2 py-0.5 rounded font-bold">HIGH RISK</span>
           </div>
@@ -523,6 +646,8 @@
   <script src="js/riskEngine.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/models-lab.js"></script>
+  <script src="js/ui-enhancements.js" defer></script>
 </body>
 </html>
 

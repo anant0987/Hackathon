@@ -31,7 +31,7 @@ class CivicRiskEngine {
   calculateMonthsSince(dateStr) {
     if (!dateStr) return 12;
     const repairDate = new Date(dateStr);
-    const now = new Date(2026, 9, 18); // Simulated baseline date Oct 2026
+    const now = new Date();
     const diffMonths = (now.getFullYear() - repairDate.getFullYear()) * 12 + (now.getMonth() - repairDate.getMonth());
     return Math.max(0, diffMonths);
   }
